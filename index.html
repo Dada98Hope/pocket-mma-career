@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pocket MMA career</title>
+<meta name="claude:search" content="A mobile-first MMA career game. You create a 16-year-old fighter and live week by week in a simulated world of about 1,000 fighters across twelve organizations with their own rules, from backyard fights to a points season with playoffs, a reality show and the top world championship. Every new world is generated with 21 years of history: a History tab lists champions, title reigns, record books, yearly awards and a greatest-of-all-time leaderboard scored from wins, knockouts, submissions, titles and fights. Tryouts, training camps, weight cuts, contracts, rankings and news. Fights mix reading tells, choosing moves and tapping a timing ring. Similar to a sports management sim combined with a turn-based fighting game.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b1418">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@700;800&family=Sofia+Sans:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<script>/* A missing file must never damage a career: note it here, stop below. */ window.addEventListener("error", function (e) { if (e.target && e.target.tagName === "SCRIPT") window.lostFile = true; }, true);</script>
+</head>
+<body>
+<div id="app">
+
+  <main id="title" class="screen">
+    <div class="hero"><canvas id="titleCanvas" aria-hidden="true"></canvas><h1>Pocket MMA Career</h1></div>
+    <div class="title-body">
+      <button id="contBtn" class="btn main tall" hidden></button>
+      <button id="newBtn" class="btn main">New career</button>
+      <button id="quickBtn" class="btn ghost">Quick fight</button>
+    </div>
+  </main>
+
+  <main id="create" class="screen" hidden>
+    <div class="hero small"><canvas id="createCanvas" aria-hidden="true"></canvas></div>
+    <div class="menu-body">
+      <section><div class="headrow"><h2>Your name</h2><button class="mini" id="cShuffle">Shuffle</button></div>
+        <div class="two eq"><label class="field"><span>First</span><input id="cFirst" maxlength="14" autocomplete="off" spellcheck="false"></label><label class="field"><span>Last</span><input id="cLast" maxlength="14" autocomplete="off" spellcheck="false"></label></div>
+        <label class="field"><span>Nickname, if you have earned one</span><input id="cNick" maxlength="18" autocomplete="off" spellcheck="false"></label></section>
+      <section><h2>Look</h2><div class="swatches" id="cTone" role="group" aria-label="Skin tone"></div><div class="seg" id="cHair" role="group" aria-label="Hair"></div></section>
+      <section><h2>Fighting style</h2><div class="seg" id="cKind" role="group" aria-label="Fighting style"></div><p id="cKindInfo" class="info"></p></section>
+      <section><h2>Gym</h2><div class="plans" id="cGym" role="group" aria-label="Gym"></div></section>
+    </div>
+    <div class="menu-foot"><button class="btn ghost" id="cBack">Back</button><button class="btn main" id="cGo">Start at sixteen</button></div>
+  </main>
+
+  <main id="career" class="screen" hidden>
+    <header class="band" id="band"></header>
+    <div class="scroller" id="body"></div>
+    <div class="go" id="go"></div>
+    <nav class="tabs" id="tabs"></nav>
+  </main>
+
+  <main id="poster" class="screen" hidden>
+    <div class="bill" id="bill"></div>
+    <div class="hero"><canvas id="posterCanvas" aria-hidden="true"></canvas></div>
+    <div class="menu-body" id="posterBody"></div>
+    <div class="menu-foot one"><button class="btn main" id="walkBtn">Walk out</button></div>
+  </main>
+
+  <main id="menu" class="screen" hidden>
+    <div class="hero">
+      <canvas id="heroCanvas" aria-hidden="true"></canvas>
+      <h1>Quick fight</h1>
+    </div>
+    <div class="menu-body">
+      <section aria-labelledby="oppH">
+        <h2 id="oppH">Opponent</h2>
+        <div class="seg" id="oppSeg" role="group" aria-labelledby="oppH"></div>
+        <div id="oppInfo" class="info"></div>
+      </section>
+      <section aria-labelledby="styH">
+        <h2 id="styH">Your style</h2>
+        <div class="seg" id="stySeg" role="group" aria-labelledby="styH"></div>
+        <p id="styInfo" class="info"></p>
+      </section>
+      <label class="switch"><input type="checkbox" id="coach"><span class="track" aria-hidden="true"></span>
+        <span><b>Coach mode</b><small>Tips on every read and no decision clock</small></span></label>
+    </div>
+    <div class="menu-foot three">
+      <button id="menuBack" class="btn ghost">Back</button>
+      <button id="howBtn" class="btn ghost">Rules</button>
+      <button id="startBtn" class="btn main">Fight</button>
+    </div>
+  </main>
+
+  <main id="fight" class="screen" hidden>
+    <header class="hud">
+      <div class="side" id="hud0"></div>
+      <button id="pauseBtn" class="clock" aria-label="Pause"><span id="rnd">Round 1</span><b id="clk">5:00</b><i aria-hidden="true"></i></button>
+      <div class="side right" id="hud1"></div>
+    </header>
+    <div class="stage" id="stageBox">
+      <canvas id="stage" aria-hidden="true"></canvas>
+      <div id="call" class="call" aria-live="polite"></div>
+    </div>
+    <div class="dock">
+      <div class="timer" id="timer"><i></i></div>
+      <div class="read" id="read"><div class="signs" id="signs"></div><div class="readtext"><b id="readHead"></b><span id="readSub"></span></div></div>
+      <div id="controls" class="controls"></div>
+    </div>
+  </main>
+</div>
+
+<dialog id="sheet"><div id="sheetBody"></div></dialog>
+
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/orgs.js"></script>
+<script src="js/people.js"></script>
+<script src="js/simbout.js"></script>
+<script src="js/world.js"></script>
+<script src="js/seasons.js"></script>
+<script src="js/annals.js"></script>
+<script src="js/career.js"></script>
+<script src="js/contracts.js"></script>
+<script src="js/weight.js"></script>
+<script src="js/commentary.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/stage.js"></script>
+<script src="js/bout.js"></script>
+<script src="js/main.js"></script>
+<script src="js/office-ui.js"></script>
+<script src="js/history-ui.js"></script>
+<script src="js/career-ui.js"></script>
+<script>
+(function () {
+  var again = false;
+  if (!window.lostFile) { try { sessionStorage.removeItem('pmc-retry'); } catch (e) {} return; }
+  try { again = !sessionStorage.getItem('pmc-retry'); sessionStorage.setItem('pmc-retry', '1'); } catch (e) {}
+  if (again) return location.reload();
+  document.getElementById('app').innerHTML = '<div class="card broken"><h2>The game did not load fully</h2><p>Part of it got lost on the way, probably a weak connection. Your career is safe.</p><button class="btn main">Try again</button></div>';
+  document.querySelector('.broken button').onclick = function () { location.reload(); };
+})();
+</script>
+</body>
+</html>
