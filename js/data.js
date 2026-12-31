@@ -55,19 +55,19 @@
       strike: 63, power: 84, wrestle: 47, grapple: 40, speed: 54, cardio: 46, chin: 75, iq: 36,
       timing: 0.56, adapt: 0.4, commit: 0.4,
       bias: { strike: 0.22, shoot: -0.2, slip: -0.2, sprawl: 0.1, feint: 0 },
-      targets: { head: 0.8, body: 0.12, legs: 0.08 }, ground: 0.4, tone: '#e3b08c', hair: 'mohawk' },
+      targets: { head: 0.8, body: 0.12, legs: 0.08 }, ground: 0.4, tone: '#e3b08c', hair: 'mohawk', mass: 1.03, tat: 2 },
     { id: 'temirov', trait: 'chain', name: 'Ilyas Temirov', short: 'Temirov', nick: 'The Blanket', record: '11-2', style: 'Wrestler', level: 'Medium',
       scout: 'One failed shot means another is coming. Hates being hit to the body.',
       strike: 55, power: 58, wrestle: 78, grapple: 65, speed: 62, cardio: 78, chin: 67, iq: 60,
       timing: 0.66, adapt: 0.65, commit: 0.2,
       bias: { strike: 0.12, shoot: 0, slip: -0.05, sprawl: 0.05, feint: 0.05 },
-      targets: { head: 0.55, body: 0.25, legs: 0.2 }, ground: 1.15, tone: '#d09a6c', hair: 'beard' },
+      targets: { head: 0.55, body: 0.25, legs: 0.2 }, ground: 1.15, tone: '#d09a6c', hair: 'beard', mass: 1.06, tat: 1 },
     { id: 'duarte', trait: 'outfighter', name: 'Mateus Duarte', short: 'Duarte', nick: 'Clockwork', record: '15-1', style: 'Tactician', level: 'Hard',
       scout: 'Remembers everything. Whatever you do twice, he is waiting for the third.',
       strike: 78, power: 67, wrestle: 69, grapple: 66, speed: 76, cardio: 73, chin: 69, iq: 85,
       timing: 0.76, adapt: 0.92, commit: 0.2,
       bias: { strike: 0, shoot: -0.05, slip: 0.06, sprawl: 0.14, feint: 0.05 },
-      targets: { head: 0.4, body: 0.25, legs: 0.35 }, ground: 0.8, tone: '#84543a', hair: 'bun' },
+      targets: { head: 0.4, body: 0.25, legs: 0.35 }, ground: 0.8, tone: '#84543a', hair: 'bun', mass: 0.97, tat: 3 },
   ];
 
   PMC.CORNER_PLANS = [

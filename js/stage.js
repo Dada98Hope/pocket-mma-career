@@ -32,7 +32,7 @@
       this.actors.forEach((a, i) => Object.assign(a, { face: i ? -1 : 1, x: i ? 60 : -60, vx: 0, tx: i ? 44 : -44, p: { ...POSE.stance }, v: zero(), base: 'stance', clip: null, feet: null, lunge: null, contact: null, jolt: [0, 0, 0, 0], trail: [], wince: 0, asleep: false, tap: false, pulse: 0, open: false, point: false }));
     }
 
-    look(i, def) { Object.assign(this.actors[i], { tone: def.tone || '#bd8458', hair: def.hair || 'short', hairCol: def.hairCol || '#0f0a0d' }); }
+    look(i, def) { Object.assign(this.actors[i], { tone: def.tone || '#bd8458', hair: def.hair || 'short', hairCol: def.hairCol || '#0f0a0d', mass: def.mass || 1, tat: def.tat || 0 }); }
 
     resize() {
       const b = this.c.getBoundingClientRect(), d = Math.min(root.devicePixelRatio || 1, 2.5);
@@ -97,7 +97,7 @@
     /* The surface of a target, on the side the attacker comes from. */
     spot(i, part) {
       const a = this.actors[i], o = this.actors[1 - i], K = a.sk, c = part === 'head' ? K.hd : part === 'legs' ? [K.lk[0] * 0.72 + K.lp[0] * 0.28, K.lk[1] * 0.72 + K.lp[1] * 0.28] : K.belly;
-      const W = this.world(a, c), S = this.world(o, o.sk.sc), l = Math.hypot(S[0] - W[0], S[1] - W[1]) || 1, r = part === 'head' ? 9 : part === 'legs' ? 7 : 4;
+      const W = this.world(a, c), S = this.world(o, o.sk.sc), l = Math.hypot(S[0] - W[0], S[1] - W[1]) || 1, r = part === 'head' ? 7.6 : part === 'legs' ? 7 : 4;
       return [W[0] + ((S[0] - W[0]) / l) * r, W[1] + ((S[1] - W[1]) / l) * r];
     }
 

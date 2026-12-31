@@ -38,6 +38,8 @@
   for (const org in AWAY) for (const g of AWAY[org].gyms) GYMS.push([...g, org]);
   PMC.GYMS = GYMS.map(([name, kind, coach, org], id) => ({ id, name, kind, coach, org }));
   PMC.TONES = ['#f0c6a4', '#dfa67e', '#c98f63', '#a86f48', '#80512f', '#5c3823'];
+  /* Same weight, different men: some lean, some thick, some inked. Always the same for the same man. */
+  PMC.physique = (id) => { const h = ((id * 2654435761) >>> 0) / 4294967296; return { mass: 0.95 + ((h * 97) % 1) * 0.12, tat: h < 0.52 ? 0 : 1 + Math.floor(((h * 31) % 1) * 3) }; };
   PMC.HAIRS = ['short', 'bald', 'mohawk', 'bun', 'beard'];
   const HAIR_COL = ['#0f0a0d', '#0f0a0d', '#2d1a12', '#5a3418', '#a8752f', '#7c2f18'];
 
@@ -112,7 +114,7 @@
     const iq = d.iq / 100, o = PMC.ovr(f) / 100;
     return Object.assign(d, {
       id: f.id, name: PMC.full(f), short: f.ln, nick: f.nk, record: PMC.claimed(f), style: K.name, trait: K.trait, bias: K.bias, targets: K.targets, ground: K.ground, commit: K.commit,
-      timing: clamp(0.31 + iq * 0.3 + o * 0.25, 0.4, 0.82), adapt: clamp((d.iq - 22) / 66, 0.1, 0.95), tone: PMC.TONES[f.tone], hair: f.hair, hairCol: f.hc,
+      timing: clamp(0.31 + iq * 0.3 + o * 0.25, 0.4, 0.82), adapt: clamp((d.iq - 22) / 66, 0.1, 0.95), tone: PMC.TONES[f.tone], hair: f.hair, hairCol: f.hc, ...PMC.physique(f.id),
       scout: K.tips[f.id % K.tips.length],
     });
   };

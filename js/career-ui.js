@@ -7,7 +7,7 @@
 
   const mkStage = (id, o) => { const s = Object.assign(new PMC.Stage($(id)), o); PMC.stages.push(s); s.resize(); new ResizeObserver(() => s.resize()).observe($(id)); return s; };
   const title = mkStage('titleCanvas', { headroom: 96, venue: 'rbc' }), maker = mkStage('createCanvas', { solo: true, venue: 'byc' }), poster = mkStage('posterCanvas', {});
-  const f = () => C.me(W), lookOf = (x) => ({ tone: PMC.TONES[x.tone], hair: x.hair, hairCol: x.hc });
+  const f = () => C.me(W), lookOf = (x) => ({ tone: PMC.TONES[x.tone], hair: x.hair, hairCol: x.hc, ...(x.id === W.me ? {} : PMC.physique(x.id)) });
   const persist = () => { saved = C.save(W); };
 
   // ---------------------------------------------------------------- title

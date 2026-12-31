@@ -5,7 +5,7 @@
   const { clamp } = PMC;
   const J = ['hd', 'nk', 'hp', 'le', 'lh', 're', 'rh', 'lk', 'lf', 'rk', 'rf'];
   const CH = J.flatMap((k) => [k + 'x', k + 'y']).concat('tw'); // every number a pose is made of
-  const LEN = { torso: 31, neck: 12.4, arm: 16.5, fore: 17.5, thigh: 24, shin: 24.5 };
+  const LEN = { torso: 31, neck: 11.4, arm: 16.5, fore: 17.5, thigh: 24, shin: 24.5 };
 
   // ---------------------------------------------------------------- poses
   /* A pose is another pose plus what is different. "tw" turns the shoulders: 1 brings the rear one forward. */
@@ -187,12 +187,12 @@
     const [e, h] = reach(A, T, LEN.arm, LEN.fore, side, 9.2); e[1] = Math.min(e[1], -3.6); return [e, h];
   }
   /* The angle of a foot on the mat: 0 flat, then up on the toes as the shin leans over it, 180 when the shin lies down and the instep is flat. Heel down and toes up for a leg stretched out in front. */
-  const tread = (sx, sy) => Math.min(sx < -0.3 ? Math.atan2(Math.max(sy, 0.001), sx) : 9, (sx > 0.55 ? -55 * clamp((sx - 0.55) / 0.4, 0, 1) : sx > -0.3 ? 0 : sx > -0.88 ? ((-sx - 0.3) / 0.58) * 78 : 78 + clamp((-sx - 0.88) / 0.1, 0, 1) * 102) * D);
-  const airborne = (y) => clamp((-y - 11) / 9, 0, 1), FOOT = 8.6;
+  const tread = (sx, sy) => Math.min(sx < -0.3 ? Math.atan2(Math.max(sy, 0.001), sx) : 9, (sx > 0.55 ? -55 * clamp((sx - 0.55) / 0.4, 0, 1) : sx > -0.3 ? 0 : sx > -0.88 ? ((-sx - 0.3) / 0.58) * 50 : 50 + clamp((-sx - 0.88) / 0.1, 0, 1) * 130) * D);
+  const airborne = (y) => clamp((-y - 11) / 9, 0, 1), FOOT = 8.6, BALL = 6.6;
   /* A knee only ever bends one way. If it meets the mat it stays on the mat, and the shin lies down behind it. */
   function leg(A, T) {
     let [k, f] = reach(A, T, LEN.thigh, LEN.shin, -1, 16);
-    const on = 1 - airborne(T[1]), heel = on * Math.max(0, Math.sin(tread(...norm(f[0] - k[0], f[1] - k[1])))) * FOOT;
+    const on = 1 - airborne(T[1]), heel = on * Math.max(0, Math.sin(tread(...norm(f[0] - k[0], f[1] - k[1])))) * BALL;
     if (heel > 0.2) [k, f] = reach(A, [T[0], Math.min(T[1], -1.7 - heel)], LEN.thigh, LEN.shin, -1, 16);
     if (k[1] > FLOOR) {
       const dy = FLOOR - A[1], dx = Math.sqrt(Math.max(0, LEN.thigh ** 2 - dy * dy)); k = [A[0] + dx * clamp((k[0] - A[0]) / (dx * 0.3 + 0.01), -1, 1), FLOOR]; // slides along the mat from front to back, never jumps

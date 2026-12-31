@@ -137,9 +137,10 @@
   });
   window.addEventListener('resize', () => { stages.forEach((s) => s.resize()); stage.resize(); });
 
-  let last = performance.now();
+  let last = performance.now(), pace = 0.016;
   function frame(now) {
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
+    if (dt && dt < 0.1) { pace += (dt - pace) * 0.01; if (pace > 0.042) PMC.simpleBodies = true; } // a phone that cannot keep up gets bodies without shading
     if (bout) { bout.tick(dt); if (!bout || !bout.paused) stage.update(dt); stage.draw(); } else for (const s of stages) if (s.c.offsetParent) { s.update(dt); s.draw(); }
     requestAnimationFrame(frame);
   }
