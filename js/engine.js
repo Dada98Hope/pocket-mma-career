@@ -39,6 +39,7 @@
 
   const COST = { strike: 4.6, shoot: 7.8, slip: 3.2, sprawl: 3.8, feint: 2.6 };
   const POS_DMG = { range: 0.92, pocket: 1.15, clinch: 0.92, top: 1.08, bottom: 0.45 };
+  const PLAIN = {}; // a man with no style of his own
   const RING_MS = { strike: 860, shoot: 980, slip: 760, sprawl: 840, feint: 1040 };
 
   class Fight {
@@ -50,11 +51,13 @@
        thai (leg kicks and the clinch hurt more, and the clinch is left alone longer),
        extra (level after the last round means one more), open (the judges' scores are read out after every round).
        carry: damage brought in from an earlier fight. */
-    constructor({ a, b, seed, rules, carry, stam }) {
+    constructor({ a, b, seed, rules, carry, stam, plain, perks }) {
+      this.plain = !!plain; // a fight started before styles had rules of their own must play out the way it began
+      this.perks = perks || [PMC.PERKS[a.kind], PMC.PERKS[b.kind]];
       this.rng = PMC.makeRng(seed || 1);
       this.rules = { rounds: 3, seconds: 300, noElbows: false, small: false, sting: 1, ref: 3, rest: 1, slam: false, strict: false, home: null, first: 0, knees: false, whole: false, thai: 0, extra: false, open: false, ...rules };
       this.maxRounds = this.rules.rounds;
-      this.f = [this.fresh(a), this.fresh(b)];
+      this.f = [this.fresh(a, 0), this.fresh(b, 1)];
       (carry || []).forEach((c, i) => c && Object.assign(this.f[i], c));
       (stam || []).forEach((n, i) => n && this.drain(i, 100 - n)); // short notice: you arrive undercooked
       this.round = 0;
@@ -64,9 +67,9 @@
       this.startRound();
     }
 
-    fresh(def) {
+    fresh(def, i) {
       return {
-        def, stam: 100, head: 0, body: 0, legs: 0, rocked: 0, posture: false, plan: null, readBonus: 0, score: 0, idle: 0, warned: false, points: 0,
+        def, perk: (!this.plain && this.perks[i]) || PLAIN, stam: 100, head: 0, body: 0, legs: 0, rocked: 0, posture: false, plan: null, readBonus: 0, score: 0, idle: 0, warned: false, points: 0,
         stats: { thrown: 0, landed: 0, td: 0, tdTry: 0, kd: 0, subs: 0, cards: 0, control: 0, dmg: 0, timed: 0, perfect: 0, reads: 0, exchanges: 0 },
       };
     }
@@ -117,7 +120,8 @@
           feint: d.iq * 0.55 + d.speed * 0.45,
         }[intent];
       }
-      return (s / 100 + ((d.edge && d.edge[intent]) || 0)) * (0.62 + 0.38 * (f.stam / 100)) * (f.rocked ? 0.85 : 1);
+      const P = f.perk, own = ground ? (P.mat || 0) + (this.ctrl !== i ? P.back || 0 : 0) : (P.edge && P.edge[intent]) || 0;
+      return (s / 100 + ((d.edge && d.edge[intent]) || 0) + own) * (0.62 + 0.38 * (f.stam / 100)) * (f.rocked ? 0.85 : 1);
     }
 
     /* Timing ring. Tired, hurt or loaded-up fighters get a smaller window. */
@@ -151,7 +155,7 @@
        A feint always looks like an attack; a sharp eye sometimes sees through it. */
     readTell(i, move) {
       const f = this.f[i], o = this.f[1 - i], r = this.rng;
-      const clear = clamp(0.23 + (f.def.iq - o.def.iq) / 170 + f.readBonus + (f.plan === 'read' ? 0.15 : 0) +
+      const clear = clamp(0.23 + (f.def.iq - o.def.iq) / 170 + f.readBonus + (f.perk.read || 0) + (f.plan === 'read' ? 0.15 : 0) +
         (this.round - 1) * 0.04 - (f.rocked ? 0.2 : 0) - (1 - f.stam / 100) * 0.18, 0.06, 0.75);
       const roll = r.next();
       f.readBonus = 0;
@@ -181,6 +185,7 @@
     spend(i, move) {
       const f = this.f[i];
       let c = COST[move.intent] * (move.commit ? 1.55 : 1) * (1.45 - f.def.cardio / 125) * (f.plan === 'fire' ? 1.12 : 1);
+      if (f.perk.burn) c += f.perk.burn;
       if (this.view(i) === 'bottom') c += 1.6;
       this.drain(i, c - 1.4);
     }
@@ -192,12 +197,14 @@
       const base = { head: 9.2, body: 8.4, legs: 8.4 }[target] * (knee ? 1.18 : thai ? this.rules.thai : this.rules.noElbows && target === 'head' && this.ctrl !== null ? 0.78 : 1) * this.rules.sting;
       let d = base * POS_DMG[this.view(by)] * mult * (0.55 + 0.9 * (a.def.power / 100)) * (move.commit ? 1.38 : 1) *
         (0.68 + 0.52 * move.q) * (0.55 + 0.45 * (a.stam / 100)) * r.range(0.86, 1.14) * (a.plan === 'fire' ? 1.14 : 1);
+      const P = a.perk, feet = this.pos !== 'ground';
+      d *= ((P.hit && P.hit[target]) || 1) * (feet ? (P.stand || 1) * (v.perk.take || 1) * (move.intent === 'slip' ? P.counter || 1 : 1) : 1) * (P.prey ? clamp(Math.pow(69 / v.def.chin, P.prey), 0.7, 1.4) : 1);
       if (a.posture && this.view(by) === 'top') { d *= 1.3; a.posture = false; }
       v[target] = clamp(v[target] + d, 0, 100);
       a.stats.landed++; a.stats.dmg += d; a.score += d;
       const h = { by, target, dmg: d, rocked: false, down: false };
       if (target === 'head') {
-        const stun = d * (1 + v.head / 95) * (1.35 - 0.75 * (v.def.chin / 100)) * r.range(0.72, 1.3) * (v.rocked ? 1.25 : 1);
+        const stun = d * (1 + v.head / 95) * (1.35 - 0.75 * (v.def.chin / 100)) * r.range(0.72, 1.3) * (v.rocked ? 1.25 : 1) * (P.stun || 1);
         if (stun > 18.5 || v.head >= 100) h.down = true;
         else if (stun > 12.8) { h.rocked = true; v.rocked = 3; }
       } else if (target === 'body') {
@@ -238,6 +245,7 @@
 
       m.forEach((mv, i) => this.spend(i, mv));
       this.tick(r.range(26, 38));
+      if (this.pos === 'ground' && this.f[this.ctrl].perk.weigh) this.drain(1 - this.ctrl, this.f[this.ctrl].perk.weigh);
 
       const w = margin > 0 ? 0 : 1, mag = Math.abs(margin);
       const passive = ['slip', 'sprawl', 'feint'];
@@ -267,7 +275,7 @@
 
       // The referee gets bored too.
       if (out.hits.length === 0 && out.from === this.pos && this.pos !== 'range') {
-        if (++this.stall >= this.rules.ref + (this.rules.thai && this.pos === 'clinch' ? 2 : 0) && this.pos !== 'pocket') { out.note = this.pos === 'ground' ? 'standup' : 'break'; this.goFeet('range'); }
+        if (++this.stall >= this.rules.ref + (this.rules.thai && this.pos === 'clinch' ? 2 : 0) + (this.pos === 'ground' ? this.f[this.ctrl].perk.hold || 0 : 0) && this.pos !== 'pocket') { out.note = this.pos === 'ground' ? 'standup' : 'break'; this.goFeet('range'); }
       } else this.stall = 0;
 
       // A small cage has nowhere to hide.
@@ -308,11 +316,11 @@
     }
 
     grappleWin(out, w, lost, mag, clean) {
-      const me = this.f[w], view = this.view(w);
+      const me = this.f[w], them = this.f[1 - w], view = this.view(w);
       if (lost.intent === 'strike' && view !== 'top') this.hit(out, 1 - w, 'head', 0.22, lost);
       if (out.finish) return;
       if (view === 'range' || view === 'pocket' || view === 'clinch') {
-        if (clean || (view === 'clinch' && mag > 0.3)) {
+        if (clean || (view === 'clinch' && mag > 0.3) || (lost.intent === 'strike' && them.perk.caught)) {
           me.stats.td++; me.score += 4.5;
           out.kind = 'takedown';
           this.goGround(w, mag > 0.85 ? 1 : 0);
@@ -322,7 +330,7 @@
       }
       if (view === 'top') {
         me.score += 2.5;
-        const could = this.dom >= 1;
+        const could = this.dom >= 1 || me.perk.early;
         if (this.dom < 2) this.dom++;
         out.kind = 'pass';
         if (clean && could) out.follow = { who: w, options: ['sub', 'heavy', 'posture'] };
@@ -332,7 +340,7 @@
       if (clean) {
         out.kind = 'reversal';
         out.follow = { who: w, options: this.dom < 2 ? ['sweep', 'sub', 'standup'] : ['sweep', 'standup'] };
-      } else if (this.dom > 0) { this.dom--; out.kind = 'reguard'; } else { out.kind = 'scramble'; this.goClinch(null); }
+      } else if (this.dom > 0 || them.perk.glue) { this.dom = Math.max(0, this.dom - 1); out.kind = 'reguard'; } else { out.kind = 'scramble'; this.goClinch(null); }
     }
 
     followOptions(w, intent) {
@@ -380,7 +388,7 @@
         s = edge + (wear - 58) / 135 + (a.def.power - d.def.chin) / 300 + r.range(-0.1, 0.1);
         this.drain(fin.attacker, 9);
       } else {
-        s = edge + (a.def.grapple - d.def.grapple) / 170 + (1 - d.stam / 100) * 0.3 + (this.ctrl === fin.attacker ? this.dom * 0.06 : -0.03) - (this.rules.noElbows ? -0.02 : 0.08) + (this.rules.subs || 0) + r.range(-0.1, 0.1);
+        s = edge + (a.def.grapple - d.def.grapple) / 170 + (1 - d.stam / 100) * 0.3 + (this.ctrl === fin.attacker ? this.dom * 0.06 : -0.03) - (this.rules.noElbows ? -0.02 : 0.08) + (this.rules.subs || 0) + (a.perk.sub || 0) + r.range(-0.1, 0.1);
         this.drain(fin.attacker, 4); this.drain(1 - fin.attacker, 6);
       }
       if (s > 0.06) {

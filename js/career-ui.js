@@ -33,7 +33,8 @@
 
   // ---------------------------------------------------------------- create
   const draft = { tone: 2, hair: 'short', kind: 'kick', gym: 0 };
-  const BLURB = { kick: 'Fast hands, heavy kicks. Weak off your back.', wrest: 'Strong shots, deep lungs. Your hands need work.', bjj: 'Dangerous on the mat, even from the bottom.', brawler: 'Power and a chin. Tires early, learns slowly.' };
+  const BLURB = { kick: 'Fast hands and heavy kicks.', wrest: 'Strong shots and deep lungs.', bjj: 'Dangerous on the mat, even from the bottom.', brawler: 'Power and a chin.' };
+  const edge = (kind, cls) => `<span class="perk ${cls || ''}"><span class="up">${PMC.PERKS[kind].pro}</span><span class="dn">${PMC.PERKS[kind].con}</span></span>`;
   const GOOD = { strike: 'Best for striking', wrestle: 'Best for wrestling', grapple: 'Best for jiu-jitsu', mixed: 'A bit of everything' };
   const gyms = [0, 1, 2, 7].map((i) => PMC.GYMS[i]);
   function shuffle() { const r = PMC.makeRng(Date.now() >>> 0), x = PMC.makeFighter({ nid: 1, wk: 0 }, r, { age: 16, org: 'byc' }); $('cFirst').value = x.fn; $('cLast').value = x.ln; }
@@ -42,11 +43,11 @@
     $('cTone').innerHTML = PMC.TONES.map((t, i) => `<button style="background:${t}" data-v="${i}" aria-pressed="${i === draft.tone}" aria-label="Skin tone ${i + 1}"></button>`).join('');
     $('cHair').innerHTML = PMC.HAIRS.map((h) => `<button data-v="${h}" aria-pressed="${h === draft.hair}">${h[0].toUpperCase() + h.slice(1)}</button>`).join('');
     $('cKind').innerHTML = Object.keys(BLURB).map((k) => `<button data-v="${k}" aria-pressed="${k === draft.kind}">${PMC.KINDS[k].name}</button>`).join('');
-    $('cKindInfo').textContent = BLURB[draft.kind];
+    $('cKindInfo').innerHTML = BLURB[draft.kind] + edge(draft.kind);
     $('cGym').innerHTML = gyms.map((g) => `<button data-v="${g.id}" aria-pressed="${g.id === draft.gym}"><b>${g.name}</b><span>${GOOD[g.kind]}. Coach: ${g.coach.replace('Coach ', '')}.</span></button>`).join('');
     maker.look(0, { tone: PMC.TONES[draft.tone], hair: draft.hair, hairCol: '#1c1210' }); maker.place('range', null, 0, ''); maker.actors[0].tx = 0;
   }
-  [['cTone', 'tone', Number], ['cHair', 'hair', String], ['cKind', 'kind', String], ['cGym', 'gym', Number]].forEach(([id, k, T]) => { $(id).onclick = (e) => { const b = e.target.closest('button'); if (b) { draft[k] = T(b.dataset.v); paintCreate(); } }; });
+  [['cTone', 'tone', Number], ['cHair', 'hair', String], ['cKind', 'kind', String], ['cGym', 'gym', Number]].forEach(([id, k, T]) => { $(id).onclick = (e) => { const b = e.target.closest('button'); if (b) { draft[k] = T(b.dataset.v); paintCreate(); if (k === 'kind') $('cKindInfo').scrollIntoView({ block: 'nearest' }); } }; });
   $('cShuffle').onclick = shuffle; $('cBack').onclick = home;
   $('cGo').onclick = () => {
     const v = (id) => $(id).value.trim().replace(/\s+/g, ' ');
@@ -200,6 +201,7 @@
     const pros = x.pro[0] + x.pro[1] + x.pro[2];
     return `<section class="block"><h2>${esc(x.nk ? `${x.fn} "${x.nk}" ${x.ln}` : full(x))}</h2><p>${PMC.KINDS[x.kind].name} out of ${PMC.GYMS[x.gym].name}. Amateur ${x.am.slice(0, x.am[2] ? 3 : 2).join('-')}${pros ? `, professional ${x.pro.slice(0, x.pro[2] ? 3 : 2).join('-')}` : ''}. ${x.ko} by knockout, ${x.sub} by submission.${W.earn ? ` Career earnings $${W.earn.toLocaleString('en-US')}.` : ''}</p></section>
       ${x.o ? `<section class="block"><h2>Legacy</h2>${PMC.legacy(W, x)}</section>` : ''}
+      <section class="block"><h2>Your style: ${PMC.KINDS[x.kind].name}</h2>${edge(x.kind)}</section>
       <section class="block"><h2>Skills</h2>${bars}<p class="fine">Change since your last birthday.</p></section>
       ${W.over ? '' : `<section class="block"><h2>Contract</h2>${W.deal ? `<p>${ORGS[W.deal.org].name}. ${C.outText(W.deal)}</p>${PMC.dealTable(W.deal, W.deal.left)}` : `<p>${ORGS[x.org].amateur ? 'Amateurs do not get contracts.' : 'None. You are free to sign with anyone who asks.'}</p>`}<div class="pair"><span>Walking around at</span><b>${W.lb.toFixed(1)} lb</b></div></section>`}
       <section class="block"><h2>How they see you</h2>${PMC.LIVE.filter((k) => k === x.org || x.hist.some((h) => h.org === k)).map((k) => `<div class="pair"><span>${ORGS[k].name}</span><b>${mood(W.rep[k])}</b></div>`).join('')}</section>
@@ -214,6 +216,7 @@
     const x = f(), O = ORGS[g.org], rk = O && PMC.rankOf(W, g), film = g.st && g.org !== 'out', [best, worst] = film ? lead(g) : [], known = g.hist.length >= 3, meet = x.hist.filter((h) => h.o === id), last = g.hist.slice(-6).reverse();
     const where = O ? `${O.name}${rk === 'Champion' ? ', champion' : rk ? `, ranked ${rk}${suffix(rk)}` : ''}` : g.how === 'gone' ? `Now with ${g.to}` : g.how === 'home' ? 'Back on his home circuit' : 'Retired';
     sheet.show(`<div class="card"><h2>${esc(full(g))}</h2><p>${g.nk ? `<b>"${esc(g.nk)}"</b>, ` : ''}${film ? `${PMC.age(W, g)} years old.` : g.left !== undefined ? `Left the sport in ${PMC.date(g.left).year}, at ${Math.floor((g.left - g.born) / 52)}.` : ''} ${PMC.KINDS[g.kind].name} from ${PMC.GYMS[g.gym].name}. ${where}.</p>
+      ${edge(g.kind)}
       <div class="rounds"><div>${g.org === 'byc' ? 'Record, he says' : 'Record'}<b>${PMC.claimed(g)}</b></div><div>Knockouts<b>${g.ko}</b></div><div>Submissions<b>${g.sub}</b></div></div>
       ${PMC.legacy(W, g)}
       ${film ? `<p>${known ? `<b>Watch for his ${best}.</b> His ${worst} is the weak spot. ${PMC.toDef(W, g).scout}.` : 'Nobody has much film on him yet.'}</p>` : ''}
@@ -272,6 +275,7 @@
     if (kg) tale.push([`${Math.round(kg.me)} lb`, 'Weight tonight', `${Math.round(kg.him)} lb`]);
     $('posterBody').innerHTML = `<table>${tale.map((q) => `<tr><td>${q[0]}</td><td>${q[1]}</td><td>${q[2]}</td></tr>`).join('')}</table>
       <p>${o.hist.length >= 3 ? `<b>Scouting:</b> ${PMC.toDef(W, o).scout}.` : '<b>Scouting:</b> nobody has film on him.'} ${PMC.coachView(W, o)}${meet.length ? ` You have met ${meet.length === 1 ? 'once' : meet.length + ' times'} before.` : ''}</p>
+      <div class="his"><h3>His style</h3>${edge(o.kind)}</div>
       ${sum > 8 ? `<p><b>You are carrying damage</b> from ${W.pend.ev.house ? 'your last fight in the house' : 'earlier today'}${scars.legs > 18 ? ', mostly in your legs' : scars.head > 22 ? ', mostly to your head' : ''}.</p>` : ''}${W.pend.b && W.pend.b.short === W.me ? '<p><b>Short notice.</b> You start with less stamina.</p>' : W.camp && W.camp.tired > 47 ? '<p><b>You trained too hard.</b> You start tired.</p>' : W.camp && W.camp.tired > 30 ? '<p>You come in a little tired from camp.</p>' : ''}
       ${kg && kg.dry > 20 ? `<p><b>${kg.dry > 40 ? 'The weight cut emptied you.' : 'The weight cut took something.'}</b> Less stamina, and your chin is softer.</p>` : ''}${kg && kg.me - kg.him < -5 ? '<p><b>He is much bigger.</b> He will be stronger in the clinch and hit harder.</p>' : kg && kg.me - kg.him > 5 ? '<p><b>You are much bigger.</b> Lean on him.</p>' : ''}
       ${W.camp && W.camp.knock ? `<p><b>${W.camp.knock.text}</b> You bring that into the fight.</p>` : ''}
@@ -286,7 +290,7 @@
     audio.start(); persist();
     const x = f(), O = ORGS[t.org], k = C.corner(W, t), live = C.live(W, t);
     C.keepLive(live);
-    const { bout, result } = await PMC.runBout(k.me, k.him, { seed: live.seed, log: live.log, film: k.film, onLog: (log) => { live.log = log; C.keepLive(live); }, rules: t.rules, carry: t.carry, stam: t.stam, venue: t.org, stake: true, banner: `${full(t.opp)}, ${PMC.claimed(t.opp)}. ${O.short}${t.stage ? ', ' + t.stage.toLowerCase() : ''}.` });
+    const { bout, result } = await PMC.runBout(k.me, k.him, { seed: live.seed, plain: !live.v, perks: live.perks, log: live.log, film: k.film, onLog: (log) => { live.log = log; C.keepLive(live); }, rules: t.rules, carry: t.carry, stam: t.stam, venue: t.org, stake: true, banner: `${full(t.opp)}, ${PMC.claimed(t.opp)}. ${O.short}${t.stage ? ', ' + t.stage.toLowerCase() : ''}.` });
     const res = result || { winner: 1, method: 'TKO', detail: 'corner stoppage', round: bout.fight.round, time: bout.fight.len - bout.fight.clock };
     Object.assign(res, bout.fight.after(), { used: bout.brain.total });
     const out = C.finish(W, res); persist(); C.dropLive();

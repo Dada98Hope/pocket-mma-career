@@ -113,7 +113,7 @@
     STATS.forEach((k, i) => (d[k] = f.st[i]));
     const iq = d.iq / 100, o = PMC.ovr(f) / 100;
     return Object.assign(d, {
-      id: f.id, name: PMC.full(f), short: f.ln, nick: f.nk, record: PMC.claimed(f), style: K.name, trait: K.trait, bias: K.bias, targets: K.targets, ground: K.ground, commit: K.commit,
+      id: f.id, kind: f.kind, name: PMC.full(f), short: f.ln, nick: f.nk, record: PMC.claimed(f), style: K.name, trait: K.trait, bias: K.bias, targets: K.targets, ground: K.ground, commit: K.commit,
       timing: clamp(0.31 + iq * 0.3 + o * 0.25, 0.4, 0.82), adapt: clamp((d.iq - 22) / 66, 0.1, 0.95), tone: PMC.TONES[f.tone], hair: f.hair, hairCol: f.hc, ...PMC.physique(f.id),
       scout: K.tips[f.id % K.tips.length],
     });

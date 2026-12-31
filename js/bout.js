@@ -21,7 +21,7 @@
       this.stage = stage; this.coach = coach; this.opp = opp;
       const seed = o.seed || (Date.now() ^ (Math.random() * 1e9)) >>> 0;
       this.log = (o.log || []).slice(); this.at = 0; // every choice and tap so far; replaying them rebuilds the fight
-      this.fight = new PMC.Fight({ a: { ...style, name: 'You' }, b: opp, seed, rules: o.rules, carry: o.carry, stam: o.stam });
+      this.fight = new PMC.Fight({ a: { ...style, name: 'You' }, b: opp, seed, rules: o.rules, carry: o.carry, stam: o.stam, plain: o.plain, perks: o.perks });
       PMC.noElbows = this.fight.rules.noElbows; PMC.groundKnees = this.fight.rules.knees; stage.venue = o.venue || null;
       this.brain = new PMC.Brain(opp, this.fight.rng); if (o.film) this.brain.prime(o.film);
       this.seen = Object.fromEntries(I.map((k) => [k, 0]));

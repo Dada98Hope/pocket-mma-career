@@ -127,7 +127,7 @@
       const out = { org: t.org, opp: t.opp.id, name: full(t.opp), before: PMC.claimed(t.opp), real: PMC.record(t.opp), pay: 0, lines: [] };
       if (res.used) { W.tape = W.tape || {}; PMC.INTENTS.forEach((k) => (W.tape[k] = (W.tape[k] || 0) * 0.7 + (res.used[k] || 0))); }
       if (p.type === 'tryout') {
-        p.tests.push({ i: 0, res: { winner: res.winner, method: res.method, stats: res.stats } }); p.step++;
+        p.tests.push({ i: 0, res: { winner: res.winner, method: res.method, round: res.round, stats: res.stats } }); p.step++;
         out.r = res.winner === 0 ? 'W' : res.winner === 1 ? 'L' : 'D'; out.tryout = true;
         if (p.step < t.tryout.fights) { p.carry = PMC.heal(res.dmg[0]); out.lines.push('Sit down. You are up again in an hour.'); return out; }
         const board = PMC.runTryout(W, p.ev, p.tests), mine = board.rows.find((x) => x.me); W.pend = null; W.camp = null;
@@ -264,8 +264,9 @@
     /* The fight in progress lives in its own small save, written after every choice and tap. */
     live(W, t) {
       const id = [W.seed, W.me, W.wk, t.opp.id, W.pend.step || 0, W.pend.br ? W.pend.br.alive.length : 0].join('.');
-      try { const x = JSON.parse(localStorage.getItem(LIVE)); if (x && x.id === id) return x; } catch (e) {}
-      return { id, seed: (Math.random() * 4e9) >>> 0 || 1, log: [] };
+      const now = { v: 3, perks: [PMC.PERKS[me(W).kind], PMC.PERKS[t.opp.kind]] }; // the style rules it began under go with it, so tuning them never changes a paused fight
+      try { const x = JSON.parse(localStorage.getItem(LIVE)); if (x && x.id === id) { if (x.v === 2) x.log = []; return x.log.length ? x : Object.assign(x, now); } } catch (e) {} // no v: begun before styles had rules of their own
+      return { id, ...now, seed: (Math.random() * 4e9) >>> 0 || 1, log: [] };
     },
     keepLive(x) { try { localStorage.setItem(LIVE, JSON.stringify(x)); } catch (e) {} },
     dropLive() { try { localStorage.removeItem(LIVE); } catch (e) {} },

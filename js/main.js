@@ -8,6 +8,7 @@
   audio.on = save.sound;
 
   const opp = () => PMC.OPPONENTS.find((o) => o.id === save.opp) || PMC.OPPONENTS[0];
+  const perk = (k) => `<span class="perk"><span class="up">${PMC.PERKS[k].pro}</span><span class="dn">${PMC.PERKS[k].con}</span></span>`;
   const sty = () => PMC.STYLES.find((s) => s.id === save.sty) || PMC.STYLES[0];
 
   // sheets
@@ -33,7 +34,7 @@
     seg('oppSeg', PMC.OPPONENTS, opp().id, (o) => o.level); seg('stySeg', PMC.STYLES, sty().id);
     const o = opp(), r = save.record[o.id] || [0, 0, 0];
     $('oppInfo').innerHTML = `<b>${o.name}, "${o.nick}"</b> (${o.record}). ${o.style}. ${o.scout}${r[0] + r[1] + r[2] ? ` <b>You against him: ${r[0]}-${r[1]}${r[2] ? '-' + r[2] : ''}.</b>` : ''}`;
-    $('styInfo').textContent = sty().blurb; $('coach').checked = save.coach;
+    $('styInfo').innerHTML = sty().blurb + perk(sty().kind); $('coach').checked = save.coach;
     hero.look(0, { tone: '#bd8458' }); hero.look(1, o);
     hero.place({ kovacs: 'pocket', temirov: 'clinch', duarte: 'range' }[o.id], null, 0, '');
   }

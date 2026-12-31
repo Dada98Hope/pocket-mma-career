@@ -93,7 +93,7 @@
         for (const look of intent === 'feint' ? ['strike', 'shoot'] : [intent]) {
           const p = this.predict(view, look);
           let v = I.reduce((t, k) => t + p[k] * this.payoff(intent, k, fight, me), 0);
-          v += (d.bias[intent] || 0) * 0.8;
+          v += (d.bias[intent] || 0) * 0.8 + ((f.perk.bias && f.perk.bias[intent]) || 0);
           if (f.stam < 35 && (intent === 'shoot' || intent === 'strike')) v -= 0.2;
           if (o.rocked && intent === 'strike') v += 0.35;
           if (f.rocked && (intent === 'shoot' || intent === 'slip')) v += 0.25;
@@ -151,7 +151,8 @@
         headlock: mat, pin: mat * 0.6, heavy: 0.6, standup: view(fight, me) === 'top' ? Math.max(0, stand - 1) : 1.3,
         sweep: mat * 1.2, sub: d.grapple / (fight.rules.subs ? 32 : 60), posture: 0.7,
       };
-      options.forEach((k) => (w[k] = taste[k] || 0.1));
+      const P = fight.f[me].perk.taste || {};
+      options.forEach((k) => (w[k] = (taste[k] || 0.1) * (P[k] || 1)));
       return this.rng.weighted(w);
     }
 
