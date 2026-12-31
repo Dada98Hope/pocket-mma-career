@@ -165,7 +165,7 @@
         const k = T < C.at ? ease((T - C.at + 0.09) / 0.09) : 1 - ease((T - C.at - 0.05) / 0.11); if (T > C.at + 0.2) a.contact = null;
         if (k > 0) { const W = typeof C.to === 'function' ? C.to() : C.to, l = [(W[0] - a.x) * a.fc, W[1]]; a.off = [C.limb, clamp(l[0] - u[C.limb + 'x'], -20, 20) * k, clamp(l[1] - u[C.limb + 'y'], -24, 24) * k]; u[C.limb + 'x'] += a.off[1]; u[C.limb + 'y'] += a.off[2]; }
       }
-      a.sk = PMC.skeleton(u, a.bends, dt);
+      a.sk = PMC.skeleton(u, a.bends, dt, a.point);
       if (on && CLIP[on.tr.c.name].limb && !this.calm) { const cl = on.tr.c, near = T - on.t0 - cl.hit; if (near > -0.13 && near < 0.07) a.trail.push([...this.world(a, a.sk[cl.limb]), T]); }
       if (a.trail.length) a.trail = a.trail.filter((x) => T - x[2] < 0.13);
     }
@@ -197,10 +197,10 @@
       const order = (this.solo ? [this.actors[0]] : [...this.actors]).sort((a, b) => a.z - b.z), s = this.s * this.zoom;
       const fig = (a, l) => PMC.drawFigure(g, a, (P) => this.toScreen(a.x + P[0] * a.fc, P[1]), s, l), LAY = ['far', 'core', 'near'];
       order.concat(this.referee || []).forEach((a) => this.shadow(g, a));
+      const ref = this.referee; if (ref) LAY.forEach((l) => fig(ref, l)); // behind the fighters, so you can see the tap
       if (this.pos === 'clinch' || this.pos === 'ground' || this.tangled > this.T) LAY.forEach((l) => order.forEach((a) => fig(a, l))); // arms and legs wrap around the other man
       else order.forEach((a) => LAY.forEach((l) => fig(a, l)));
       order.forEach((a) => this.smear(g, a, s));
-      if (this.referee) LAY.forEach((l) => fig(this.referee, l));
       this.spray(g, s); this.bursts.forEach((b) => this.burst(g, b));
       g.restore();
       if (this.flash > 0.05) { g.fillStyle = css(hex(PAPER), this.flash * 0.4); g.fillRect(0, 0, w, h); }

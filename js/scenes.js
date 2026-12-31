@@ -175,7 +175,9 @@
   S.hold = function (who, name) {
     const H = PMC.HOLD[name] || PMC.HOLD['arm triangle'], v = this.actors[1 - who], a = this.actors[who], key = 'hold' + name.replace(/ /g, '_'); POSE[key + 'A'] = H[0]; POSE[key + 'B'] = H[1];
     a.open = v.open = true; this.pose(who, key + 'A', 7); this.pose(1 - who, key + 'B', 7); a.pulse = 1.2; v.pulse = 0.8;
-    if (H[3]) { v.face = a.face; v.tx = 0; a.tx = v.tx + H[2] * a.face; a.z = 1; v.z = 2; } else a.tx = v.tx - a.face * H[2]; // most holds: measured from the man being held
+    const f = a.i ? -1 : 1; a.face = H[3] === 'flip' ? -f : f; v.face = -f; // for an armbar he spins round and falls back
+    if (H[3] === 'flip') v.tx = v.face * 24; // keep both heads in the picture
+    if (H[3] === true) { v.face = a.face; v.tx = 0; a.tx = v.tx + H[2] * a.face; a.z = 1; v.z = 2; } else a.tx = v.tx - f * H[2]; // most holds: measured from the man being held
   };
   S.squeeze = function (who, i) { const a = this.actors[who], v = this.actors[1 - who]; a.jolt[3] += 150; v.jolt[3] -= 120; v.jolt[2] += 70; a.pulse = 1.6 + i; v.wince = 1; if (!this.calm) this.shake = 4; };
   /* One of the three finishing blows. Returns when it lands. */

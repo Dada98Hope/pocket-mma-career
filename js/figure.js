@@ -33,13 +33,9 @@
       }
       parts.length = 0;
     };
-    const foot = (kn, an) => { // flat on the mat, or following the shin when it is in the air
-      const dx = an[0] - kn[0], dy = an[1] - kn[1], l = Math.hypot(dx, dy) || 1, air = clamp((-an[1] - 11) / 9, 0, 1), pt = a.point ? 0.75 : 0;
-      const up = [an[0] + ((dy / l) * (1 - pt) + (dx / l) * pt) * 9, an[1] + ((-dx / l) * (1 - pt) + (dy / l) * pt) * 9], flat = [an[0] + (a.low && dx < -8 ? -5 : 8.4), -1.9]; const t = at(flat, up, air); t[1] = Math.min(-1.6, t[1]); return t;
-    };
-    const leg = (hip, kn, an, far) => {
+    const leg = (hip, kn, an, to, far) => {
       const c = ref ? mix(shirt, INKC, far ? 0.4 : 0.15) : skin('legs', far), n = far ? 0.94 : 1, thigh = at(hip, kn, 0.66), cloth = far ? mix(shorts, INKC, 0.28) : shorts;
-      L(kn, an, 5.2 * n, 5.7 * n, 3.1 * n, c); L(an, foot(kn, an), 3.5 * n, 3.4 * n, 2.6 * n, ref ? INKC : c); L(hip, kn, 8 * n, 7.6 * n, 5.5 * n, c);
+      L(kn, an, 5.2 * n, 5.7 * n, 3.1 * n, c); L(an, to, 3.5 * n, 3.4 * n, 2.6 * n, ref ? INKC : c); L(hip, kn, 8 * n, 7.6 * n, 5.5 * n, c);
       if (!ref) { L(hip, thigh, 8.6 * n, 8.5 * n, 8.3 * n, cloth, true, true); if (!far) L(K.hp, K.hp, 8.8, 8.8, 8.8, shorts, true); }
     };
     const arm = (sh, el, ha, far) => {
@@ -59,8 +55,8 @@
       g.beginPath(); g.moveTo(...q([K.rp[0] - N[0] * o + (kx / m) * 2, K.rp[1] - N[1] * o + (ky / m) * 2])); g.lineTo(...q([t[0] - N[0] * o, t[1] - N[1] * o])); g.strokeStyle = css(mix(shorts, a.i ? PAPER : glove, 0.75)); g.lineWidth = 2.3 * s; g.stroke();
     };
 
-    if (layer === 'far') { arm(K.ls, K.le, K.lh, true); paint(); leg(K.lp, K.lk, K.lf, true); paint(); return; }
-    if (layer === 'near') { leg(K.rp, K.rk, K.rf, false); paint(); if (!ref) trim(); arm(K.rs, K.re, K.rh, false); paint(); return; }
+    if (layer === 'far') { arm(K.ls, K.le, K.lh, true); paint(); leg(K.lp, K.lk, K.lf, K.lt, true); paint(); return; }
+    if (layer === 'near') { leg(K.rp, K.rk, K.rf, K.rt, false); paint(); if (!ref) trim(); arm(K.rs, K.re, K.rh, false); paint(); return; }
 
     // trunk: chest, waist and hips along a bent spine
     const body = ref ? shirt : skin('body'), chest = at(K.sc, K.back, 0.35);
