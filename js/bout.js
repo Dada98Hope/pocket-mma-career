@@ -90,9 +90,23 @@
       } catch (e) { if (e !== ABORT) throw e; return null; }
     }
 
+    /* Where the fight is now, for the stage. */
+    get next() { const f = this.fight; return { pos: f.pos, ctrl: f.ctrl, dom: f.dom, word: f.pos === 'ground' ? ['GUARD', 'SIDE CONTROL', 'MOUNT'][f.dom] : f.pos.toUpperCase() }; }
+    /* Keeps sound in step with the picture. */
+    async watch(plan, first) {
+      let now = 0;
+      for (const e of plan.events) {
+        await this.wait(e.ms - now); now = e.ms;
+        if (e.hit) this.land([e.hit]); else if (e.mat) audio.mat(); else if (e.block) audio.hit(2, 'body'); else audio.whiff();
+        if (first && (e.hit || e.mat)) { first(); first = null; }
+      }
+      if (first) first();
+      await this.wait(plan.end - now);
+    }
+
     scene() {
       const f = this.fight, w = { range: 'RANGE', pocket: 'POCKET', clinch: 'CLINCH' };
-      this.stage.place(f.pos, f.ctrl, f.dom, f.pos === 'ground' ? ['GUARD', 'SIDE CONTROL', 'MOUNT'][f.dom] : w[f.pos]);
+      this.stage.place(f.pos, f.ctrl, f.dom, f.pos === 'ground' ? ['GUARD', 'SIDE CONTROL', 'MOUNT'][f.dom] : w[f.pos], this.replaying);
     }
 
     hud() {
@@ -158,6 +172,7 @@
       const mine = { ...(await this.input(() => this.choose(view))) };
 
       // 3. time
+      if (!mine.froze && !this.replaying) st.ready(0, mine);
       if (!mine.froze) this.target = mine.target;
       if (mine.froze) mine.q = 0;
       else { const spec = f.ringSpec(0, mine); mine.q = await this.input(() => this.time(spec, mine, `${PMC.moveName(view, mine)}${mine.commit ? ', loaded up' : ''}`)); }
@@ -171,15 +186,9 @@
       if (mine.froze) words.why = out.winner === 1 ? 'You froze and gave him a free move.' : 'You froze, and got away with it.';
       const card = out.cards.find((x) => x.who === 0) || out.cards[0];
       if (card) words.why = card.who ? (card.point ? 'He loses a point for stalling.' : 'The referee warns him for stalling.') : card.point ? 'You lose a point for stalling. Attack or feint.' : 'The referee warns you for stalling. Next time it costs a point.';
-      st.act(0, mine.intent, mine.target); st.act(1, his.intent, his.target);
       this.versus(mine, his, view, hisView);
-      await this.wait(120);
-      this.land(out.hits);
-      if (!out.hits.length) audio.whiff();
-      if (out.kind === 'takedown') audio.mat();
-      this.say(words.head, words.why, words.tone); this.hud();
-      await this.wait(out.hits.length ? 330 : 240);
-      this.scene();
+      const tellIt = () => { this.say(words.head, words.why, words.tone); this.hud(); };
+      if (this.replaying) { tellIt(); this.scene(); } else await this.watch(st.exchange(out, this.next), tellIt);
       await this.read(this.coach ? 2300 : 1500);
       this.hush();
 
@@ -191,7 +200,7 @@
 
     land(hits) {
       hits.forEach((h) => {
-        this.stage.hurt(1 - h.by, h.target, h.dmg); audio.hit(h.dmg, h.target);
+        audio.hit(h.dmg, h.target);
         if (h.by === 1) audio.buzz(clamp(h.dmg * 5, 20, 90)); else if (h.dmg > 9) audio.buzz(18);
       });
     }
@@ -265,17 +274,16 @@
       const strike = key === 'combo' || key === 'knee' || key === 'gknee';
       let q = 0;
       if (strike && me) { const spec = f.ringSpec(0, { intent: 'strike' }); q = await this.input(() => this.time(spec, { intent: 'strike', target: 'head' }, PMC.FOLLOW[key][0])); } else if (strike) q = f.cpuTiming(1);
-      const out = f.follow(fo.who, key, q);
+      const seen = f.view(fo.who), out = f.follow(fo.who, key, q), act = () => (this.replaying ? (this.scene(), Promise.resolve()) : this.watch(st.follow(key, fo.who, seen, out.hits, this.next)));
       if (strike) {
-        this.idle(''); st.act(fo.who, 'strike', out.hits.length ? out.hits[0].target : 'head');
-        await this.wait(110); this.land(out.hits); if (!out.hits.length) audio.whiff();
+        this.idle(''); await act();
         const h = out.hits[0];
         this.say(h ? (me ? 'You keep the pressure on' : `${this.opp.short} keeps coming`) : me ? 'The follow-up misses' : 'You slip the follow-up', h && h.rocked ? (me ? 'He is rocked!' : 'You are rocked!') : '', h ? (me ? 'good' : 'bad') : 'even');
-        this.hud(); await this.wait(330); this.scene(); await this.read(700); this.hush();
+        this.hud(); await this.read(700); this.hush();
       } else {
-        this.scene(); this.hud(); if (key === 'sweep' || key === 'headlock') audio.mat();
-        if (!me) { this.idle(''); this.say({ press: `${this.opp.short} steps in`, long: `${this.opp.short} backs off`, clinch: `${this.opp.short} ties you up`, pin: 'You are pinned on the cage', heavy: 'He makes you carry his weight', standup: `${this.opp.short} stands up`, posture: 'He postures up to punch', sweep: `${this.opp.short} sweeps you`, headlock: 'He snaps you down', sub: 'He goes for a submission' }[key], '', 'bad'); await this.read(1000); this.hush(); }
-        else await this.wait(260);
+        this.hud(); const done = act();
+        if (!me) { this.idle(''); this.say({ press: `${this.opp.short} steps in`, long: `${this.opp.short} backs off`, clinch: `${this.opp.short} ties you up`, pin: 'You are pinned on the cage', heavy: 'He makes you carry his weight', standup: `${this.opp.short} stands up`, posture: 'He postures up to punch', sweep: `${this.opp.short} sweeps you`, headlock: 'He snaps you down', sub: 'He goes for a submission' }[key], '', 'bad'); await done; await this.read(650); this.hush(); }
+        else await done;
       }
       return out.finish;
     }
@@ -283,29 +291,31 @@
     /* Three fast rings. This is where fights end. */
     async finish(fin) {
       const f = this.fight, st = this.stage, me = fin.attacker === 0, sub = fin.kind === 'sub';
-      audio.roar(1); if (!sub) { st.pose(1 - fin.attacker, 'down', 14); audio.mat(); }
-      st.zoomTo = st.calm ? 1 : 1.16;
+      audio.roar(1); if (!sub) { st.downed = 1 - fin.attacker; }
+      st.zoomTo = st.calm ? 1 : 1.12; if (sub) st.hold(fin.attacker, f.ctrl === fin.attacker ? 'arm triangle' : 'triangle choke');
       this.idle('');
       this.say(me ? (sub ? 'Submission is there!' : 'He is down!') : sub ? 'He has your neck!' : 'You are down!', me ? 'Three taps. Finish it.' : 'Three taps. Survive.', me ? 'good' : 'bad');
       await this.wait(1250); this.hush();
-      if (!sub) { f.goGround(fin.attacker, 0); this.scene(); st.pose(1 - fin.attacker, 'down', 14); await this.wait(280); }
+      if (!sub) { f.goGround(fin.attacker, 0); this.scene(); await this.wait(420); }
       const qa = [], qd = [];
       for (let i = 0; i < 3; i++) {
         this.strip([me ? (sub ? 'shoot' : 'strike') : 'sprawl'], me ? (sub ? 'Squeeze' : 'Pour it on') : sub ? 'Fight the hands' : 'Cover up', `Tap ${i + 1} of 3`);
         const q = await this.input(() => this.time(f.finishRingSpec(0, i), { intent: me ? 'strike' : 'sprawl', target: 'head' }, '', { own: !me, red: !me, quiet: true, lead: i ? 60 : 180 }));
         const c = f.cpuTiming(1);
         qa.push(me ? q : c); qd.push(me ? c : q);
-        if (!sub) { st.act(fin.attacker, i % 2 ? 'feint' : 'strike', 'head'); audio.hit(5 + (me ? q : c) * 9, 'head'); st.shake = st.calm ? 0 : 8; }
-        else { st.shake = st.calm ? 0 : 4; audio.hit(3, 'body'); }
+        if (this.replaying) continue;
+        if (!sub) { const force = me ? q : c; this.timers.push({ at: this.now + st.pound(fin.attacker, i, force), go: () => audio.hit(5 + force * 9, 'head') }); if (i === 2) await this.wait(300); }
+        else { st.squeeze(fin.attacker, i); audio.hit(3, 'body'); }
       }
       this.idle('');
       const r = f.resolveFinish(fin, qa, qd);
       st.zoomTo = 1;
       if (r.stopped) {
-        audio.bell(4); audio.roar(1); this.hud();
+        audio.bell(4); audio.roar(1); this.hud(); st.stoppage(fin.attacker, f.result.method, f.result.detail);
         this.say(f.result.method === 'Submission' ? (me ? 'He taps!' : 'You tap') : 'It is all over!', '', me ? 'good' : 'bad');
-        await this.wait(1700); this.hush();
+        await this.wait(2000); this.hush();
       } else {
+        st.downed = null; st.actors.forEach((a) => (a.face = a.i ? -1 : 1));
         this.say(me ? 'He survives!' : 'You survive!', sub ? 'The hold is broken.' : 'Still in the fight.', me ? 'even' : 'good');
         this.scene(); this.hud(); await this.read(1300); this.hush();
       }
@@ -338,12 +348,8 @@
       if (/decision|Draw/i.test(r.method)) {
         this.fight.goFeet('range'); this.scene();
         this.say('To the judges', '', 'even'); await this.wait(1700); audio.roar(1);
-      } else { st.pos = 'range'; st.word = ''; }
-      if (r.winner !== null) {
-        const stopped = !/decision/i.test(r.method);
-        st.pose(r.winner, 'win', 7); st.actors[r.winner].tx = r.winner ? 34 : -34; st.actors[r.winner].z = 1;
-        st.pose(1 - r.winner, stopped && r.method !== 'Submission' ? 'down' : 'beat', 6); st.actors[1 - r.winner].tx = r.winner ? -34 : 34;
       }
+      if (r.winner !== null) st.celebrate(r);
       this.say(r.winner === 0 ? 'You win' : r.winner === 1 ? `${this.opp.short} wins` : 'Draw', r.method, r.winner === 0 ? 'good' : r.winner === 1 ? 'bad' : 'even');
       await this.read(2300); this.hush();
     }

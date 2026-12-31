@@ -67,7 +67,7 @@
   PMC.runBout = async function (me, them, opts) {
     show('fight');
     $('hud0').textContent = ''; $('hud1').textContent = '';
-    stage.resize(); stage.zoom = stage.zoomTo = 1; stage.ring = null; stage.bursts = [];
+    stage.resize(); stage.reset(); stage.ring = null;
     const b = (bout = new PMC.Bout(stage, me, them, save.coach, opts));
     const result = await b.run();
     bout = null; stage.ring = null; audio.murmur(0);

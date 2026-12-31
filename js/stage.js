@@ -1,59 +1,35 @@
-/* Draws the arena, the two fighters and the timing ring on a canvas.
-   Poses are joint positions for a fighter facing right, feet at y = 0, ~100 tall. */
+/* The arena, the camera, the timing ring, and the clock that moves both bodies.
+   Poses and moves live in motion.js, the drawing of a body in figure.js, who does what to whom in scenes.js. */
 (function (root) {
   const PMC = (root.PMC = root.PMC || {});
   const { clamp } = PMC;
   const PAPER = '#fbf6ea', INK = '#1b1418', BLUE = '#2246c9';
   const GROUND = { range: '#f3b72c', pocket: '#ee7b2b', clinch: '#d94b45', ground: '#2c8b80' };
-
-  // head, neck, hip, lead elbow/hand, rear elbow/hand, lead knee/foot, rear knee/foot
-  const J = ['hd', 'nk', 'hp', 'le', 'lh', 're', 'rh', 'lk', 'lf', 'rk', 'rf'];
-  const P = (s) => { const n = s.trim().split(/\s+/).map((x) => x.split(',').map(Number)); return Object.fromEntries(J.map((k, i) => [k, n[i]])); };
-  const POSES = {
-    stance: P('9,-91 4,-79 -3,-48 15,-64 26,-79 1,-60 15,-77 12,-27 17,0 -12,-26 -23,0'),
-    twitch: P('10,-89 5,-77 -3,-46 17,-64 29,-76 2,-59 16,-74 14,-26 18,0 -13,-25 -23,0'),
-    strike_head: P('19,-88 13,-77 3,-48 8,-62 16,-78 32,-76 57,-86 21,-26 23,0 -9,-24 -24,0'),
-    strike_body: P('20,-78 13,-68 1,-43 10,-56 21,-72 32,-60 53,-57 23,-23 25,0 -10,-22 -26,0'),
-    strike_legs: P('-6,-90 -4,-78 2,-49 8,-66 14,-80 -14,-64 -24,-54 25,-38 52,-23 -4,-25 -6,0'),
-    shoot: P('30,-55 21,-52 -4,-38 34,-42 52,-33 28,-38 47,-24 19,-20 14,0 -16,-9 -36,0'),
-    slip: P('-7,-76 -7,-65 -8,-42 8,-60 13,-75 -2,-54 7,-70 9,-24 17,0 -20,-23 -27,0'),
-    sprawl: P('16,-46 6,-43 -26,-31 20,-28 31,-12 12,-24 24,-6 -34,-13 -52,0 -40,-14 -60,0'),
-    feint: P('15,-86 9,-75 1,-46 23,-68 40,-78 4,-58 18,-75 18,-25 23,0 -10,-25 -21,0'),
-    tell_strike: P('4,-88 0,-77 -5,-47 14,-64 24,-80 -17,-68 -9,-82 12,-26 18,0 -15,-24 -24,0'),
-    tell_shoot: P('16,-74 9,-64 -7,-38 21,-49 32,-54 11,-46 24,-50 15,-23 19,0 -17,-17 -29,0'),
-    tell_slip: P('-6,-88 -6,-76 -9,-46 7,-66 14,-84 -4,-62 6,-82 10,-26 19,0 -18,-24 -24,0'),
-    tell_sprawl: P('10,-79 3,-68 -14,-42 17,-49 28,-46 8,-46 20,-40 7,-23 11,0 -24,-23 -33,0'),
-    hurt_head: P('-14,-89 -7,-78 -4,-48 4,-60 14,-60 -14,-58 -10,-44 10,-26 16,0 -14,-25 -26,0'),
-    hurt_body: P('11,-69 1,-66 -11,-43 11,-52 6,-43 3,-48 9,-40 8,-23 13,0 -18,-22 -27,0'),
-    hurt_legs: P('8,-83 2,-72 -4,-41 14,-58 24,-68 -4,-54 9,-64 10,-14 13,0 -14,-23 -24,0'),
-    clinch: P('13,-85 5,-77 -8,-47 18,-72 29,-83 13,-63 25,-67 6,-26 7,0 -18,-24 -27,0'),
-    clinch_hit: P('9,-86 1,-77 -8,-49 16,-72 28,-83 10,-63 23,-68 20,-52 9,-30 -14,-25 -17,0'),
-    clinch_tell: P('9,-80 2,-71 -13,-44 18,-60 29,-62 11,-54 24,-52 3,-24 7,0 -23,-21 -32,0'),
-    top: P('20,-45 11,-43 -14,-27 20,-28 31,-15 17,-27 23,-11 2,-7 -14,-1 -8,-6 -30,-1'),
-    top_up: P('4,-65 -1,-54 -14,-27 14,-50 26,-46 -13,-60 -1,-74 4,-8 -13,-1 -7,-6 -29,-1'),
-    top_hit: P('17,-49 9,-45 -13,-28 20,-32 28,-20 23,-38 34,-15 4,-8 -13,-1 -7,-6 -29,-1'),
-    bottom: P('-43,-9 -32,-8 0,-8 -24,-23 -14,-33 -27,-21 -21,-34 18,-32 30,-14 13,-28 21,-3'),
-    bottom_hit: P('-40,-15 -30,-12 2,-9 -19,-26 -2,-39 -24,-24 -13,-37 19,-35 32,-20 14,-29 23,-4'),
-    bottom_tell: P('-41,-12 -31,-10 3,-15 -22,-25 -10,-29 -25,-23 -17,-29 17,-39 9,-22 15,-33 30,-27'),
-    down: P('-46,-6 -34,-7 -2,-7 -27,-5 -15,-3 -38,-12 -27,-18 17,-13 34,-4 18,-6 38,-3'),
-    win: P('2,-95 0,-82 -1,-49 13,-94 18,-114 -13,-94 -17,-114 9,-25 13,0 -9,-25 -14,0'),
-    beat: P('5,-84 0,-75 -3,-47 9,-60 9,-44 -8,-60 -8,-43 8,-25 12,0 -9,-25 -14,0'),
-  };
-
-  const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-  const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-  const css = (c, a) => `rgba(${c.map(Math.round).join(',')},${a === undefined ? 1 : a})`;
+  const { hex, mix, css } = PMC.figureColours, { POSE, CHANNELS, CLIP } = PMC;
+  const ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+  const zero = () => Object.fromEntries(CHANNELS.map((q) => [q, 0]));
 
   class Stage {
     constructor(canvas) {
       this.c = canvas; this.g = canvas.getContext('2d');
-      this.t = 0; this.bg = hex(GROUND.range); this.bgTo = this.bg; this.word = '';
-      this.shake = 0; this.bursts = []; this.ring = null; this.flash = 0; this.zoom = 1; this.zoomTo = 1;
+      this.t = 0; this.T = 0; this.queue = []; this.stop = 0; this.slow = 0;
+      this.bg = hex(GROUND.range); this.bgTo = this.bg; this.word = '';
+      this.shake = 0; this.bursts = []; this.drops = []; this.ring = null; this.flash = 0; this.zoom = 1; this.zoomTo = 1; this.cam = 0; this.referee = null; this.downed = null;
       this.calm = root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
       this.crowd = Array.from({ length: 46 }, (_, i) => ({ x: i / 45, r: 0.8 + ((i * 37) % 10) / 22, y: ((i * 53) % 10) / 10, s: ((i * 29) % 13) / 2 }));
-      this.actors = [0, 1].map((i) => ({ i, face: i ? -1 : 1, x: i ? 40 : -40, tx: i ? 40 : -40, p: JSON.parse(JSON.stringify(POSES.stance)), pose: 'stance', k: 11,
-        tone: '#bd8458', hair: 'short', shorts: i ? BLUE : PAPER, stam: 100, hurt: { head: 0, body: 0, legs: 0 }, rocked: 0, z: i }));
+      this.actors = [0, 1].map((i) => this.actor(i, i ? -1 : 1, i ? 40 : -40, 'stance', i ? BLUE : PAPER));
       this.resize();
+    }
+
+    actor(i, face, x, base, shorts) {
+      const a = { i, face, fc: face, x, vx: 0, tx: x, p: { ...POSE[base] }, v: zero(), base, k: 11, clip: null, feet: null, lunge: null, contact: null, jolt: [0, 0, 0, 0], trail: [], wince: 0, bends: {}, off: null,
+        tone: '#bd8458', hair: 'short', shorts, stam: 100, hurt: { head: 0, body: 0, legs: 0 }, rocked: 0, z: i };
+      a.sk = PMC.skeleton(a.p); return a;
+    }
+    /* A fresh fight: nobody is lying down, nothing is waiting to happen. */
+    reset() {
+      this.queue = []; this.stop = this.slow = 0; this.downed = null; this.focus = null; this.referee = null; this.pos = undefined; this.drops = []; this.bursts = []; this.zoom = this.zoomTo = 1; this.cam = 0;
+      this.actors.forEach((a, i) => Object.assign(a, { face: i ? -1 : 1, x: i ? 60 : -60, vx: 0, tx: i ? 44 : -44, p: { ...POSE.stance }, v: zero(), base: 'stance', clip: null, feet: null, lunge: null, contact: null, jolt: [0, 0, 0, 0], trail: [], wince: 0, asleep: false, tap: false, pulse: 0, open: false, point: false }));
     }
 
     look(i, def) { Object.assign(this.actors[i], { tone: def.tone || '#bd8458', hair: def.hair || 'short', hairCol: def.hairCol || '#0f0a0d' }); }
@@ -70,100 +46,174 @@
       this.s = Math.min(this.headroom ? (this.floor - this.headroom) / 100 : b.height / 146, b.width / 164);
     }
 
-    /* Put both fighters where the fight says they are. */
-    place(pos, ctrl, dom, word) {
-      this.pos = pos; this.ctrl = ctrl;
+    /* Put both fighters where the fight says they are. If they were somewhere else, they have to get there. */
+    place(pos, ctrl, dom, word, still) {
+      const was = { pos: this.pos, ctrl: this.ctrl, dom: this.dom }, go = !still && was.pos !== undefined; Object.assign(this, { pos, ctrl, dom });
       this.bgTo = hex(GROUND[pos]); this.word = word || '';
       const [a, b] = this.actors;
       if (pos === 'ground') {
-        const top = this.actors[ctrl], bot = this.actors[1 - ctrl], away = -top.face;
-        bot.tx = -away * 10; top.tx = bot.tx + away * [31, 18, 4][dom];
-        top.z = 2; bot.z = 1;
-        this.pose(ctrl, 'top'); this.pose(1 - ctrl, 'bottom');
+        const top = this.actors[ctrl], bot = this.actors[1 - ctrl], away = -top.face, out = this.downed === bot.i;
+        bot.tx = out && !still ? bot.x : -away * 12; top.tx = bot.tx + away * [22, 2, 0][dom]; top.z = 2; bot.z = 1; top.open = false; bot.open = true;
+        this.pose(top.i, 'top' + dom, 13); this.pose(bot.i, out ? 'cover' : 'bot' + dom, 12);
+        if (go) {
+          if (was.pos !== 'ground') { this.play(top.i, 'dump'); if (!out) this.play(bot.i, 'swept'); }
+          else if (was.ctrl !== ctrl) { this.play(top.i, 'sweepup'); this.play(bot.i, 'sweptoff'); }
+          else if (dom > was.dom) { this.play(top.i, dom === 1 ? 'passtop' : 'mounttop'); if (!out) this.play(bot.i, dom === 1 ? 'passed' : 'mounted'); }
+          else if (dom < was.dom && !out) this.play(bot.i, 'hips' + dom);
+        }
       } else {
-        const gap = { range: 88, pocket: 62, clinch: 33 }[pos];
-        const lean = pos === 'clinch' && ctrl !== null ? (ctrl ? -14 : 14) : 0;
-        a.tx = -gap / 2 + lean; b.tx = gap / 2 + lean; a.z = 1; b.z = 0;
-        const p = pos === 'clinch' ? 'clinch' : 'stance';
-        this.pose(0, p); this.pose(1, p);
+        const gap = { range: 90, pocket: 64, clinch: 33 }[pos], lean = pos === 'clinch' && ctrl !== null ? (ctrl ? -14 : 14) : 0;
+        const lies = this.downed !== null && this.actors[this.downed].tx; a.tx = -gap / 2 + lean; b.tx = gap / 2 + lean; if (this.downed !== null) this.actors[this.downed].tx = lies; // he stays where he fell
+         a.z = 1; b.z = 0;
+        for (const x of this.actors) {
+          x.open = pos === 'clinch'; if (this.downed === x.i) { x.open = true; continue; }
+          if (this.downed === 1 - x.i) x.tx = this.actors[this.downed].tx - x.face * 58; // steps up to him
+          this.pose(x.i, pos === 'clinch' ? 'clinch' : 'stance');
+          if (go && was.pos === 'ground') this.play(x.i, was.ctrl === x.i ? 'risetop' : 'getup');
+          else if (go && pos === 'clinch' && was.pos !== 'clinch') this.play(x.i, 'reach');
+          else if (go && was.pos === 'clinch' && pos === 'range' && x.i === (ctrl === null ? was.ctrl || 0 : ctrl)) this.play(x.i, 'shove');
+        }
       }
     }
 
-    pose(i, name, k) { const a = this.actors[i]; a.pose = POSES[name] ? name : 'stance'; a.k = k || 11; }
+    /* What a fighter does when he is not doing anything else. */
+    pose(i, name, k) { const a = this.actors[i]; a.base = POSE[name] ? name : 'stance'; a.k = k || 11; a.asleep = false; a.pulse = 0; a.tap = false; }
 
-    /* Map an intent to the right pose for where the fight is. */
-    act(i, intent, target) {
-      const a = this.actors[i];
-      if (this.pos === 'ground') {
-        const role = this.ctrl === i ? 'top' : 'bottom';
-        this.pose(i, { strike: role + '_hit', shoot: role === 'top' ? 'top' : 'bottom_tell', slip: role, sprawl: role, feint: role === 'top' ? 'top_up' : 'bottom_tell' }[intent], 26);
-      } else if (this.pos === 'clinch') this.pose(i, { strike: 'clinch_hit', shoot: 'clinch_tell', feint: 'clinch_tell' }[intent] || 'clinch', 24);
-      else {
-        this.pose(i, intent === 'strike' ? 'strike_' + target : intent, 26);
-        if (intent === 'strike' || intent === 'shoot') a.x += a.face * 5;
-      }
+    /* Start a move. o: amount (how big), lunge (where the feet carry him, by when), contact. */
+    play(i, name, o) {
+      const a = this.actors[i], x = o || {}, O = a.off; if (!CLIP[name]) return 0;
+      if (O) { a.p[O[0] + 'x'] += O[1]; a.p[O[0] + 'y'] += O[2]; a.off = null; } // carry on from where the fist really is
+      a.clip = { tr: PMC.track(name, a.p, a.v, x.amount), t0: this.T }; a.contact = null; a.lunge = null; a.trail = []; a.point = name === 'lowkick';
+      return CLIP[name].dur;
     }
+    after(sec, fn) { this.queue.push({ at: this.T + sec, fn }); }
 
-    tell(i, look) {
-      if (!look) return this.pose(i, this.pos === 'ground' ? (this.ctrl === i ? 'top' : 'bottom') : this.pos === 'clinch' ? 'clinch' : 'twitch', 9);
-      if (this.pos === 'ground') return this.pose(i, this.ctrl === i ? (look === 'strike' ? 'top_up' : 'top') : look === 'shoot' || look === 'strike' ? 'bottom_tell' : 'bottom', 9);
-      if (this.pos === 'clinch') return this.pose(i, look === 'shoot' || look === 'sprawl' ? 'clinch_tell' : 'clinch', 9);
-      this.pose(i, 'tell_' + look, 10);
-    }
+    /* Low bodies lie or kneel. Everyone else stands on his feet. */
+    isLow(a) { return /^(bot|top|down|cover|hold|low_)/.test(a.base); }
 
-    hurt(i, target, power) {
-      if (this.pos !== 'ground' && this.pos !== 'clinch') this.pose(i, 'hurt_' + target, 30);
-      const a = this.actors[i];
-      if (this.pos !== 'ground') a.x -= a.face * power * 0.35;
-      const at = this.joint(i, { head: 'hd', body: 'hp', legs: 'lk' }[target]);
-      this.bursts.push({ x: at[0], y: at[1] - (target === 'body' ? 12 * this.s : 0), t: 0, r: 12 + power * 1.7, n: 9 + Math.round(power / 3) });
-      if (!this.calm) this.shake = Math.min(16, power * 0.8);
-      if (power > 12) this.flash = 1;
-    }
-
-    joint(i, name) {
-      const a = this.actors[i], j = a.p[name];
-      return [this.w / 2 + (a.x + j[0] * a.face) * this.s, this.floor + j[1] * this.s];
+    toScreen(x, y) { const z = this.zoom; return [this.w / 2 + (x - this.cam) * this.s * z, this.floor + y * this.s * z]; }
+    joint(i, name) { const a = this.actors[i], j = a.sk[name] || a.sk.hd; return this.toScreen(a.x + j[0] * a.fc, j[1]); }
+    world(a, P) { return [a.x + P[0] * a.fc, P[1]]; }
+    /* The surface of a target, on the side the attacker comes from. */
+    spot(i, part) {
+      const a = this.actors[i], o = this.actors[1 - i], K = a.sk, c = part === 'head' ? K.hd : part === 'legs' ? [K.lk[0] * 0.72 + K.lp[0] * 0.28, K.lk[1] * 0.72 + K.lp[1] * 0.28] : K.belly;
+      const W = this.world(a, c), S = this.world(o, o.sk.sc), l = Math.hypot(S[0] - W[0], S[1] - W[1]) || 1, r = part === 'head' ? 9 : part === 'legs' ? 7 : 4;
+      return [W[0] + ((S[0] - W[0]) / l) * r, W[1] + ((S[1] - W[1]) / l) * r];
     }
 
     update(dt) {
       this.t += dt;
       this.bg = mix(this.bg, this.bgTo, 1 - Math.exp(-7 * dt));
-      this.zoom += (this.zoomTo - this.zoom) * (1 - Math.exp(-6 * dt));
+      this.zoom += (this.zoomTo * (this.calm ? 1 : { clinch: 1.07, ground: 1.1 }[this.pos] || 1) - this.zoom) * (1 - Math.exp(-4 * dt));
       this.shake *= Math.exp(-9 * dt); this.flash *= Math.exp(-7 * dt);
-      this.bursts.forEach((b) => (b.t += dt * 3.4)); this.bursts = this.bursts.filter((b) => b.t < 1);
-      for (const a of this.actors) {
-        a.x += (a.tx - a.x) * (1 - Math.exp(-9 * dt));
-        const to = POSES[a.pose], m = 1 - Math.exp(-a.k * dt);
-        const up = !/^(bottom|down|top)/.test(a.pose), tired = 1 - a.stam / 100;
-        const bob = this.calm ? 0 : Math.sin(this.t * (5.4 - tired * 2.4) + a.i * 2) * (1 + tired * 1.6);
-        const sway = a.rocked && up ? Math.sin(this.t * 7) * 4 : 0;
-        for (const k of J) {
-          let [x, y] = to[k];
-          if (k !== 'lf' && k !== 'rf') y += bob * (k === 'hp' || k === 'lk' || k === 'rk' ? 0.4 : 1) * (up ? 1 : 0.5);
-          if (a.pose === 'stance' && (k === 'lh' || k === 'rh' || k === 'le' || k === 're')) y += tired * 15; // hands drop
-          if (k === 'hd' || k === 'nk') x += sway;
-          a.p[k][0] += (x - a.p[k][0]) * m; a.p[k][1] += (y - a.p[k][1]) * m;
-        }
+      this.bursts.forEach((b) => (b.t += dt * 4.2)); this.bursts = this.bursts.filter((b) => b.t < 1);
+      // A hard shot stops time for a moment; a knockdown slows it.
+      let left = dt; const cut = Math.min(left, this.stop); this.stop -= cut; left -= cut;
+      if (this.slow > 0) { const r = Math.min(left, this.slow); const n = 1 - this.slow / 0.7; this.slow -= r; left = left - r + r * (0.72 + 0.28 * n * n); } // eases back to full speed
+      while (left > 1e-6) {
+        const sd = Math.min(left, 1 / 60); left -= sd; this.T += sd;
+        const due = this.queue.filter((q) => q.at <= this.T); if (due.length) { this.queue = this.queue.filter((q) => q.at > this.T); due.sort((p, q) => p.at - q.at).forEach((q) => q.fn()); }
+        for (const a of this.cast()) this.move(a, sd);
+        this.drops.forEach((d) => { d.t += sd; d.x += d.vx * sd; d.y += d.vy * sd; d.vy += 330 * sd; }); this.drops = this.drops.filter((d) => d.t < d.life && d.y < 1);
       }
+      const down = this.downed !== null ? this.downed : this.focus, fell = down !== null && down !== undefined && this.actors[down], l = this.solo ? [this.actors[0]] : this.actors, mid = fell ? (this.actors[1 - down].x + fell.x + fell.sk.hd[0] * fell.fc * 1.1) / 2 / 0.75 : l.reduce((n, a) => n + a.x + (a.sk.nk[0] + a.sk.hp[0]) * 0.5 * a.fc, 0) / l.length;
+      this.cam += ((this.solo || this.calm ? 0 : clamp(mid * 0.75, fell ? -60 : -26, fell ? 60 : 26)) - this.cam) * (1 - Math.exp((fell ? -3.6 : -3.2) * dt));
+    }
+    cast() { return this.referee ? [...this.actors, this.referee] : this.actors; }
+
+    /* One small step of one body. */
+    move(a, dt) {
+      const low = (a.low = this.isLow(a)), c = a.clip, p = a.p, tired = 1 - a.stam / 100, live = this.calm ? 0 : 1, T = this.T;
+      if (c && T - c.t0 > c.tr.dur) a.clip = null;
+      const on = a.clip;
+      a.fc += (a.face - a.fc) * (1 - Math.exp(-11 * dt));
+      // the body: a move plays exactly; between moves he settles into his pose
+      const to = POSE[a.base], bs = Math.sin(this.t * (4.6 - tired * 1.6) + a.i * 2.1), up = !low;
+      for (const q of CHANNELS) {
+        let x;
+        if (on) { x = PMC.sample(on.tr, q, T - on.t0); a.v[q] = (x - p[q]) / dt; } else {
+          let goal = to[q]; const j = q.slice(0, 2), y = q[2] === 'y', w = a.k + 3;
+          if (q !== 'tw' && j !== 'lf' && j !== 'rf') {
+            if (y) goal += bs * (j === 'hp' ? 0.7 : j === 'lk' || j === 'rk' ? 0.4 : 1.5) * (1 + tired) * (up ? 1 : 0.5) * live;
+            if (up && !a.referee) {
+              if (j === 'lh') goal += (y ? Math.sin(this.t * 3.1 + a.i) * 2.2 + tired * 17 : Math.sin(this.t * 2.3 + a.i * 3) * 2.6) * (y && tired > 0.3 ? 1 : live);
+              if (j === 'rh' && y) goal += Math.sin(this.t * 2.7 + 1 + a.i) * 1.4 * live + tired * 13;
+              if ((j === 'le' || j === 're') && y) goal += tired * 9;
+              if ((j === 'hd' || j === 'nk') && !y) goal += (a.rocked ? Math.sin(this.t * 6.4) * (j === 'hd' ? 6 : 4) : Math.sin(this.t * 1.7 + a.i * 2) * 1.6) * live;
+              if (a.rocked && j === 'hp' && y) goal += 3;
+            }
+            if (a.pulse && (j === 'nk' || j === 'hd' || j === 'lh' || j === 'rh') && y) goal += Math.sin(this.t * 9) * a.pulse;
+            if (a.tap && j === 'lh' && y) goal += Math.sin(this.t * 26) * 7;
+          } else if (q === 'tw' && up) goal += (/^tell_strike|^set_strike/.test(a.base) ? Math.sin(this.t * 8) * 0.13 : Math.sin(this.t * 2.2 + a.i) * 0.08) * live;
+          a.v[q] += (w * w * (goal - p[q]) - 2 * w * a.v[q]) * dt; x = p[q] + a.v[q] * dt;
+        }
+        p[q] = x;
+      }
+      // where he stands
+      const L = a.lunge;
+      if (L && T < L.t2) { const n = L.x0 + (L.x1 - L.x0) * ease((T - L.t0) / (L.t1 - L.t0)); a.vx = (n - a.x) / dt; a.x = n; } else {
+        const w = a.pace || (low ? 9 : 6.6), roam = up && !on && !this.ring && !a.referee ? { range: 6, pocket: 3, clinch: 2.4 }[this.pos] || 0 : 0;
+        const goal = a.tx + (this.pos === 'clinch' ? Math.sin(this.t * 1.6) * roam : Math.sin(this.t * 0.9 + a.i * 0.9) * roam + Math.sin(this.t * 2.05 + a.i * 2.4) * roam * 0.4) * live;
+        a.vx += (w * w * (goal - a.x) - 2 * w * a.vx) * dt; a.x += a.vx * dt;
+      }
+      // a blow snaps the head whatever else he is doing
+      const J = a.jolt; J[2] += (-420 * J[0] - 26 * J[2]) * dt; J[3] += (-420 * J[1] - 26 * J[3]) * dt; J[0] += J[2] * dt; J[1] += J[3] * dt; a.wince = Math.max(0, a.wince - dt * 2.2);
+      const u = { ...p }; u.hdx += J[0]; u.hdy += J[1]; u.nkx += J[0] * 0.45; u.nky += J[1] * 0.3; u.tw += J[0] * 0.012;
+      this.stand(a, u, on, low, dt);
+      a.off = null; const C = a.contact; // the fist finds the chin, wherever it has moved to
+      if (C) {
+        const k = T < C.at ? ease((T - C.at + 0.09) / 0.09) : 1 - ease((T - C.at - 0.05) / 0.11); if (T > C.at + 0.2) a.contact = null;
+        if (k > 0) { const W = typeof C.to === 'function' ? C.to() : C.to, l = [(W[0] - a.x) * a.fc, W[1]]; a.off = [C.limb, clamp(l[0] - u[C.limb + 'x'], -20, 20) * k, clamp(l[1] - u[C.limb + 'y'], -24, 24) * k]; u[C.limb + 'x'] += a.off[1]; u[C.limb + 'y'] += a.off[2]; }
+      }
+      a.sk = PMC.skeleton(u, a.bends, dt);
+      if (on && CLIP[on.tr.c.name].limb && !this.calm) { const cl = on.tr.c, near = T - on.t0 - cl.hit; if (near > -0.13 && near < 0.07) a.trail.push([...this.world(a, a.sk[cl.limb]), T]); }
+      if (a.trail.length) a.trail = a.trail.filter((x) => T - x[2] < 0.13);
+    }
+
+    /* Feet stay where they were put until the body has moved on. Then they step, one at a time. */
+    stand(a, u, clip, low, dt) {
+      const free = clip ? clip.tr.c.free : '', lying = low && !clip;
+      if (!a.feet) a.feet = ['l', 'r'].map((s) => ({ s, x: a.x + u[s + 'fx'] * a.fc, y: u[s + 'fy'], step: null }));
+      a.feet.forEach((f, n) => {
+        const fx = f.s + 'fx', fy = f.s + 'fy', want = a.x + u[fx] * a.fc, o = a.feet[1 - n];
+        if (lying || free.includes(f.s)) { f.x += (want - f.x) * (1 - Math.exp(-40 * dt)); f.y += (u[fy] - f.y) * (1 - Math.exp(-40 * dt)); f.step = null; } else {
+          const off = want + a.vx * 0.09 - f.x;
+          if (!f.step && (Math.abs(off) > (this.calm ? 9 : 5) || f.y < -11) && (!o.step || Math.abs(off) > 19)) f.step = { x: f.x, y: f.y, t: 0, d: clamp(0.2 - Math.abs(a.vx) / 1500, 0.1, 0.2) };
+          if (f.step) { const S = f.step; S.t += dt / S.d; const k = ease(S.t); f.x = S.x + (want + a.vx * 0.05 - S.x) * k; f.y = S.y + (u[fy] - S.y) * k - Math.sin(Math.min(1, S.t) * Math.PI) * Math.min(6, Math.abs(off) * 0.35 + 1.5); if (S.t >= 1) f.step = null; } else f.y += (u[fy] - f.y) * (1 - Math.exp(-22 * dt));
+        }
+        const l = (f.x - a.x) * a.fc, shift = l - u[fx]; u[fx] = l; u[fy] = f.y; u[f.s + 'kx'] += shift * 0.5;
+      });
     }
 
     draw() {
       if (!this.w) return;
       const g = this.g, { w, h } = this, sh = this.shake;
       g.setTransform(this.d, 0, 0, this.d, 0, 0);
-      this.arena(g, w, h);
+      // the cage moves with the camera, drawn just large enough that its edges never show
+      const pan = -this.cam * this.s * 0.8, big = Math.max(1 + (this.zoom - 1) * 0.6, 1 + (2 * Math.abs(pan)) / w);
+      g.save(); g.translate(w / 2 + pan, this.floor); g.scale(big, big); g.translate(-w / 2, -this.floor); this.arena(g, w, h); g.restore();
       g.save();
-      g.translate(w / 2 + (sh > 0.3 ? Math.sin(this.t * 90) * sh * 0.5 : 0), this.floor + (sh > 0.3 ? Math.cos(this.t * 77) * sh * 0.4 : 0));
-      g.scale(this.zoom, this.zoom); g.translate(-w / 2, -this.floor);
-      const order = (this.solo ? [this.actors[0]] : [...this.actors]).sort((a, b) => a.z - b.z);
-      order.forEach((a) => this.shadow(g, a));
-      order.forEach((a) => this.fighter(g, a));
-      this.bursts.forEach((b) => this.burst(g, b));
+      if (sh > 0.3) g.translate(Math.sin(this.t * 90) * sh * 0.5, Math.cos(this.t * 77) * sh * 0.4);
+      const order = (this.solo ? [this.actors[0]] : [...this.actors]).sort((a, b) => a.z - b.z), s = this.s * this.zoom;
+      const fig = (a, l) => PMC.drawFigure(g, a, (P) => this.toScreen(a.x + P[0] * a.fc, P[1]), s, l), LAY = ['far', 'core', 'near'];
+      order.concat(this.referee || []).forEach((a) => this.shadow(g, a));
+      if (this.pos === 'clinch' || this.pos === 'ground' || this.tangled > this.T) LAY.forEach((l) => order.forEach((a) => fig(a, l))); // arms and legs wrap around the other man
+      else order.forEach((a) => LAY.forEach((l) => fig(a, l)));
+      order.forEach((a) => this.smear(g, a, s));
+      if (this.referee) LAY.forEach((l) => fig(this.referee, l));
+      this.spray(g, s); this.bursts.forEach((b) => this.burst(g, b));
       g.restore();
-      if (this.flash > 0.05) { g.fillStyle = css(hex(PAPER), this.flash * 0.45); g.fillRect(0, 0, w, h); }
+      if (this.flash > 0.05) { g.fillStyle = css(hex(PAPER), this.flash * 0.4); g.fillRect(0, 0, w, h); }
       if (this.ring) this.drawRing(g);
     }
+
+    /* The blur behind a fast fist or shin. */
+    smear(g, a, s) {
+      const l = a.trail; if (l.length < 3) return; const P = l.map((x) => this.toScreen(x[0], x[1])), n = P.length - 1, up = [], dn = [];
+      P.forEach((p, i) => { const q = P[Math.min(n, i + 1)], o = P[Math.max(0, i - 1)], d = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1, r = (i / n) * 4.6 * s; up.push([p[0] - ((q[1] - o[1]) / d) * r, p[1] + ((q[0] - o[0]) / d) * r]); dn.unshift([p[0] + ((q[1] - o[1]) / d) * r, p[1] - ((q[0] - o[0]) / d) * r]); });
+      g.fillStyle = css(hex(PAPER), 0.34); g.beginPath(); up.concat(dn).forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); g.fill();
+    }
+    spray(g, s) { for (const d of this.drops) { const [x, y] = this.toScreen(d.x, d.y); g.fillStyle = css(d.c, 1 - d.t / d.life); g.beginPath(); g.arc(x, y, d.r * s, 0, 7); g.fill(); } }
 
     arena(g, w, h) {
       const bg = this.bg, dark = mix(bg, hex(INK), 0.62), mid = mix(bg, hex(INK), 0.3), rail = h * 0.56;
@@ -390,65 +440,12 @@
     }
 
     shadow(g, a) {
-      const flat = /^(bottom|down|top)/.test(a.pose), x = this.w / 2 + (a.x + (a.pose === 'down' || a.pose.startsWith('bottom') ? -6 * a.face : -3 * a.face)) * this.s;
-      g.fillStyle = css(mix(this.bg, hex(INK), 0.5), 0.55); g.beginPath();
-      g.ellipse(x, this.floor + 2, (flat ? 44 : 31) * this.s, 5 * this.s, 0, 0, 7); g.fill();
-    }
-
-    fighter(g, a) {
-      const s = this.s, ox = this.w / 2 + a.x * s, oy = this.floor;
-      const q = (k) => [ox + a.p[k][0] * a.face * s, oy + a.p[k][1] * s];
-      const base = hex(a.tone), red = [196, 38, 44];
-      const skin = (part, far) => mix(mix(base, red, clamp(a.hurt[part] / 100, 0, 1) * 0.75), hex(INK), far ? 0.24 : 0);
-      const limb = (A, B, r1, r2, col, halo) => {
-        r1 *= s; r2 *= s; if (halo) { r1 += halo; r2 += halo; }
-        const an = Math.atan2(B[1] - A[1], B[0] - A[0]);
-        g.fillStyle = col; g.beginPath(); g.arc(A[0], A[1], r1, an + Math.PI / 2, an - Math.PI / 2); g.arc(B[0], B[1], r2, an - Math.PI / 2, an + Math.PI / 2); g.closePath(); g.fill();
-      };
-      const lit = (A, B, r1, r2, c, halo) => {
-        limb(A, B, r1, r2, css(c), halo);
-        if (!halo) limb([A[0] - r1 * s * 0.25, A[1] - r1 * s * 0.28], [B[0] - r2 * s * 0.25, B[1] - r2 * s * 0.28], r1 * 0.5, r2 * 0.5, css(mix(c, hex(PAPER), 0.22)));
-      };
-      const [hd, nk, hp, le, lh, re, rh, lk, lf, rk, rf] = J.map(q);
-      const at = (A, B, t) => [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t];
-      const sh = at(nk, hp, 0.12), shorts = hex(a.shorts), trim = mix(shorts, hex(INK), 0.28);
-      const halo = INK;
-      const glove = a.i ? BLUE : '#e23a34';
-      const parts = (o) => {
-        const c = (x) => (o ? hex('#000000') : x), L = o ? (A, B, r1, r2) => limb(A, B, r1, r2, halo, 2.4) : (A, B, r1, r2, x) => lit(A, B, r1, r2, x);
-        // far side
-        L(sh, le, 5, 4, c(skin('body', 1))); L(le, lh, 4, 3.2, c(skin('body', 1))); L(lh, lh, 5.4, 5.4, c(hex(glove)));
-        L(hp, lk, 8, 5.6, c(skin('legs', 1))); L(lk, lf, 5.4, 3.4, c(skin('legs', 1))); L(lf, [lf[0] + 6 * a.face * s, lf[1] - 1], 3.2, 2.6, c(skin('legs', 1)));
-        L(hp, at(hp, lk, 0.66), 9, 8.2, c(trim));
-        // trunk
-        L(sh, hp, 11, 8.4, c(skin('body'))); L(nk, hd, 4.6, 4.4, c(skin('head', 1)));
-        // near side
-        L(hp, rk, 8.6, 6, c(skin('legs'))); L(rk, rf, 5.8, 3.6, c(skin('legs'))); L(rf, [rf[0] + 6.5 * a.face * s, rf[1] - 1], 3.4, 2.8, c(skin('legs')));
-        L(at(hp, sh, 0.1), at(hp, rk, 0.68), 9.6, 9, c(shorts));
-        L(hd, at(hd, nk, 0.18), 8.2, 7.4, c(skin('head')));
-        L(sh, re, 5.8, 4.4, c(skin('body'))); L(re, rh, 4.4, 3.6, c(skin('body'))); L(rh, rh, 6, 6, c(hex(glove)));
-      };
-      parts(true); parts(false);
-      this.hair(g, a, hd, nk, s);
-    }
-
-    hair(g, a, hd, nk, s) {
-      const up = Math.atan2(hd[1] - nk[1], hd[0] - nk[0]), f = a.face;
-      g.save(); g.translate(hd[0], hd[1]); g.rotate(up + Math.PI / 2); g.scale(s, s); g.fillStyle = a.hairCol || '#0f0a0d';
-      const cap = () => { g.beginPath(); g.arc(0, 0, 8.7, Math.PI * (f > 0 ? 0.95 : 1.18), Math.PI * (f > 0 ? 1.82 : 2.05)); g.closePath(); g.fill(); };
-      if (a.hair === 'mohawk') { g.beginPath(); g.ellipse(-1 * f, -9, 6.5, 3.6, 0, 0, 7); g.fill(); }
-      else if (a.hair !== 'bald') cap();
-      if (a.hair === 'beard') { g.beginPath(); g.ellipse(3.4 * f, 5.6, 5, 4.8, 0, 0, 7); g.fill(); }
-      if (a.hair === 'bun') { g.beginPath(); g.arc(-5.5 * f, -8.4, 3.7, 0, 7); g.fill(); }
-      g.strokeStyle = '#1b1418'; g.lineCap = 'round'; g.lineWidth = 1.5;
-      g.beginPath(); g.moveTo(3.2 * f, -2.9); g.lineTo(6.8 * f, a.rocked ? -3.4 : -1.9); g.stroke(); // brow
-      g.lineWidth = a.rocked ? 1 : 1.9; g.beginPath(); g.moveTo(5 * f, 0.1); g.lineTo((a.rocked ? 6.6 : 5.4) * f, 0.3); g.stroke(); // eye
-      if (a.hair !== 'beard') { g.lineWidth = 1.2; g.beginPath(); g.moveTo(4.2 * f, 4.6); g.lineTo(6.8 * f, 4.2); g.stroke(); }
-      g.restore();
+      const K = a.sk, xs = [K.hd, K.hp, K.lf, K.rf, K.nk].map((p) => a.x + p[0] * a.fc), lo = Math.min(...xs) - 5, hi = Math.max(...xs) + 6, [x] = this.toScreen((lo + hi) / 2, 0), s = this.s * this.zoom, high = Math.min(1, Math.max(0, -Math.max(K.lf[1], K.rf[1], K.hp[1]) - 4) / 60);
+      g.fillStyle = css(mix(this.bg, hex(INK), 0.5), 0.55 - high * 0.25); g.beginPath(); g.ellipse(x, this.floor + 2, ((hi - lo) / 2) * s, 5 * s, 0, 0, 7); g.fill();
     }
 
     burst(g, b) {
-      const e = 1 - (1 - b.t) ** 3, R = b.r * (0.5 + e) * (this.s / 2 + 0.2), a = 1 - b.t;
+      const e = 1 - (1 - b.t) ** 3, R = b.r * (0.5 + e) * (this.s / 2 + 0.2), a = 1 - b.t; [b.x, b.y] = this.toScreen(b.wx, b.wy);
       const star = (r1, r2, col) => {
         g.fillStyle = col; g.beginPath();
         for (let i = 0; i < b.n * 2; i++) { const an = (i / b.n) * Math.PI + b.n, r = i % 2 ? r2 : r1 * (1 + ((i * 7) % 5) / 9); g.lineTo(b.x + Math.cos(an) * r, b.y + Math.sin(an) * r); }
